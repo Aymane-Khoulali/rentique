@@ -1,0 +1,68 @@
+package ma.uir.awd.config;
+
+import java.util.Map;
+
+import org.hibernate.SessionFactory;
+import org.hibernate.cfg.Configuration;
+
+public final class HibernateUtil {
+
+    private static SessionFactory sessionFactory;
+
+    private HibernateUtil() {
+    }
+
+    public static synchronized SessionFactory getSessionFactory() {
+        if (sessionFactory == null) {
+            Map<String, String> db = DatabaseConfig.load();
+
+            Configuration configuration = new Configuration();
+
+            configuration.setProperty(
+                    "hibernate.connection.driver_class",
+                    "com.mysql.cj.jdbc.Driver"
+            );
+
+            configuration.setProperty(
+                    "hibernate.connection.url",
+                    DatabaseConfig.jdbcUrl()
+            );
+
+            configuration.setProperty(
+                    "hibernate.connection.username",
+                    db.get("DB_USER")
+            );
+
+            configuration.setProperty(
+                    "hibernate.connection.password",
+                    db.get("DB_PASSWORD")
+            );
+
+            configuration.setProperty(
+                    "hibernate.dialect",
+                    "org.hibernate.dialect.MySQL8Dialect"
+            );
+
+            configuration.setProperty(
+                    "hibernate.hbm2ddl.auto",
+                    "validate"
+            );
+
+            configuration.setProperty(
+                    "hibernate.show_sql",
+                    "false"
+            );
+
+            sessionFactory = configuration.buildSessionFactory();
+        }
+
+        return sessionFactory;
+    }
+
+    public static synchronized void shutdown() {
+        if (sessionFactory != null) {
+            sessionFactory.close();
+            sessionFactory = null;
+        }
+    }
+}
