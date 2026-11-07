@@ -43,6 +43,10 @@ and the transaction commits.
 
 All operations that allocate the same vehicle must follow
 the same locking convention.
+Maintenance scheduling, deactivation, and reservation confirmation must
+acquire the same vehicle-row lock before their conflict checks/updates.
+Maintenance scheduling rejects overlaps with confirmed reservations and
+active rentals without implicitly modifying the existing commitments.
 
 ## 6. Rental Lifecycle
 
@@ -76,6 +80,14 @@ Historical reservations, rentals, and invoices are retained.
 
 Vehicles and users referenced by historical records are
 deactivated rather than physically deleted.
+Vehicle.active and VehicleCategory.active are separate NOT NULL booleans
+(default TRUE); operational Vehicle.status does not substitute for activation.
+Referenced vehicle categories are deactivated instead of deleted.
+Maintenance has a PLANNED/COMPLETED/CANCELLED status; completed maintenance
+corrections write append-only MaintenanceCorrection audit entries
+with administrator, reason, previous/new values, and UTC timestamp.
+Equipment.kind distinguishes PHYSICAL and SERVICE priced extras;
+physical inventory quantity is not tracked in V1.
 
 Foreign keys prevent accidental removal of referenced data.
 
@@ -110,6 +122,9 @@ Proposed indexes:
 - Rental reservation ID: UNIQUE
 - Rental agent ID
 - Maintenance vehicle ID and maintenance dates
+- MaintenanceCorrection maintenance ID and corrected timestamp
+- Vehicle active/category active filters (evaluate indexes against queries)
+- Equipment kind and active filters (evaluate indexes against queries)
 - Forecast model version: UNIQUE
 - Forecast model/category/week: UNIQUE
 

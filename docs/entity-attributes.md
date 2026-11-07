@@ -19,6 +19,7 @@
 | id | BIGINT | Primary key |
 | name | VARCHAR(100) | UNIQUE, NOT NULL |
 | description | TEXT | Nullable |
+| active | BOOLEAN | NOT NULL, DEFAULT TRUE; referenced categories are deactivated, not deleted |
 
 ## 3. Vehicle
 
@@ -36,6 +37,7 @@
 | mileage | INT | Nonnegative |
 | photo_path | VARCHAR(500) | Nullable |
 | status | ENUM | AVAILABLE, RENTED, MAINTENANCE |
+| active | BOOLEAN | NOT NULL, DEFAULT TRUE; administrative activation, distinct from operational status |
 
 ## 4. Maintenance
 
@@ -49,6 +51,22 @@
 | cost | DECIMAL(10,2) | Nonnegative |
 | mileage | INT | Nonnegative |
 | notes | TEXT | Nullable |
+| status | ENUM | PLANNED, COMPLETED, CANCELLED; NOT NULL, DEFAULT PLANNED |
+
+## 4A. MaintenanceCorrection
+
+Append-only audit trail for administrator-approved changes to completed maintenance.
+
+| Attribute | Type | Constraints |
+|---|---|---|
+| id | BIGINT | Primary key |
+| maintenance_id | BIGINT | FK to Maintenance, NOT NULL |
+| approved_by_user_id | BIGINT | FK to User (ADMIN), NOT NULL |
+| field_name | VARCHAR(100) | NOT NULL |
+| old_value | TEXT | Nullable; serialized prior field value |
+| new_value | TEXT | Nullable; serialized replacement field value |
+| reason | TEXT | NOT NULL |
+| corrected_at | DATETIME | NOT NULL, UTC |
 
 ## 5. Equipment
 
@@ -58,6 +76,7 @@
 | name | VARCHAR(100) | UNIQUE, NOT NULL |
 | daily_price | DECIMAL(10,2) | Nonnegative |
 | active | BOOLEAN | DEFAULT TRUE |
+| kind | ENUM | PHYSICAL, SERVICE; NOT NULL, DEFAULT PHYSICAL |
 
 ## Architectural Notes
 
@@ -65,13 +84,16 @@
 - Passwords must be hashed using BCrypt or equivalent.
 - Role-based authorization is enforced in the application.
 - Vehicle status does not replace date-based availability checks.
+- Vehicle.active and VehicleCategory.active control catalogue and category selection independently from vehicle operational status.
+- Completed maintenance corrections create MaintenanceCorrection audit rows; planned maintenance cancellation is preserved with status CANCELLED.
+- Physical equipment stock is out of scope in V1; additional-driver price entries use kind SERVICE.
 - Maintenance records preserve historical servicing information.
 - Database constraints complement business-layer validation.
 - The model will be mapped through Hibernate ORM.
 
 ## Status
 
-Proposed entity schema, pending complete ERD review.
+Architecture-reviewed entity proposal. Actual SQL migrations, Hibernate mappings, and audit enforcement are pending.
 
 ## 6. Reservation
 
@@ -161,9 +183,9 @@ Unique constraint: (reservation_id, equipment_id).
 - Cancellation and no-show handling.
 - Partial-day rental and late-fee rounding policies.
 - Invoice line items and whether to store a late-fee policy snapshot.
-- Whether equipment requires inventory tracking.
-- Time zone handling for rental timestamps.
-- Safe concurrent reservation locking strategy.
+- Equipment does not require inventory tracking in V1 (approved).
+- Time zone handling: store UTC instants; render in agency-local time (approved).
+- All vehicle allocations lock the corresponding Vehicle row in the same transaction; implementation and concurrency tests pending.
 
 These decisions must be finalized before implementing the rental business layer.
 

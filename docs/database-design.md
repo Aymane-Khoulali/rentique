@@ -13,8 +13,9 @@ MySQL with Hibernate ORM.
 | User | Authentication, user accounts, and roles |
 | VehicleCategory | Vehicle classification |
 | Vehicle | Fleet specifications and pricing |
-| Maintenance | Vehicle maintenance history and periods |
-| Equipment | Optional rental equipment |
+| Maintenance | Vehicle maintenance history, scheduled periods and lifecycle status |
+| MaintenanceCorrection | Append-only audit of administrator-approved completed-maintenance corrections |
+| Equipment | Priced physical equipment and service-type extras (no V1 stock tracking) |
 | Reservation | Customer bookings and selected dates |
 | ReservationEquipment | Selected equipment, quantities, and prices |
 | Rental | Pickup and return lifecycle |
@@ -29,6 +30,9 @@ MySQL with Hibernate ORM.
 - One Vehicle has many Reservations.
 - One Vehicle has many Rentals.
 - One Vehicle has many Maintenance records.
+- One Maintenance may have many MaintenanceCorrection audit entries.
+- One User acting as an administrator may approve many MaintenanceCorrection entries.
+- A VehicleCategory can be deactivated while retaining historical vehicle references.
 - One User can create many Reservations.
 - One User acting as an agent can handle many Rentals.
 - One Reservation may produce one Rental.
@@ -42,12 +46,17 @@ MySQL with Hibernate ORM.
 
 1. Reservations must not overlap for the same vehicle.
 2. Maintenance periods must prevent conflicting bookings.
-3. Vehicle status must be distinguished from date-based availability.
-4. Historical rental prices must remain unchanged.
-5. Pickup and return operations must enforce valid lifecycle transitions.
-6. Only authorized roles may access protected operations.
-7. ML training data must be retrieved through the DAO layer.
-8. Forecasts must be identified as predictions rather than actual rentals.
+3. Vehicle operational status and administrative `active` flag must be distinguished from date-based availability.
+4. Referenced vehicle categories and vehicles are deactivated rather than deleted.
+5. Maintenance scheduling rejects overlaps with confirmed reservations and active rentals, under shared vehicle-row locking.
+6. Completed maintenance corrections are administrator-authorized and append-only audited.
+7. Optional extras are tagged PHYSICAL or SERVICE; V1 does not track stock.
+8. Catalogue browsing is public; reservation submission requires authentication.
+9. Historical rental prices must remain unchanged.
+10. Pickup and return operations must enforce valid lifecycle transitions.
+11. Only authorized roles may access protected operations; authorized agents may manage vehicle records.
+12. ML training data must be retrieved through the DAO layer.
+13. Forecasts must be identified as predictions rather than actual rentals.
 
 ## Machine Learning
 
@@ -65,6 +74,6 @@ implemented through configurable business rules.
 
 ## Status
 
-Initial conceptual design.
-Attributes, constraints, cardinalities, indexes, and Hibernate mappings
-will be refined before database implementation.
+Conceptual design updated after fleet architecture review.
+Detailed SQL migrations, exact Hibernate mappings, constraints and indexes
+still require implementation and testing; no tables are created by these documents.

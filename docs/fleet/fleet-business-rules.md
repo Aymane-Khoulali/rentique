@@ -85,19 +85,28 @@ Date-based availability must never be inferred from status alone.
 - Category names must be nonempty and unique.
 - Vehicles must reference an existing category.
 - A category referenced by vehicles cannot be physically deleted.
-- Category deletion or deactivation requires a separate approved policy.
+- Categories referenced by vehicles cannot be physically deleted; use administrative deactivation.
+- Categories receive an `active` flag; inactive categories are not selectable for newly registered vehicles, but historical references remain intact.
 
 ### BR-VEH-06 — Vehicle Deactivation
 
-- Vehicles referenced by historical reservations or rentals must not
-  be physically deleted.
-- The current schema does not contain an administrative active flag.
-- Proposed addition: Vehicle.active BOOLEAN DEFAULT TRUE.
+- Each vehicle has an administrative `active` flag.
+- `active` defaults to `true`.
+- The `active` flag is independent of operational status:
+  `AVAILABLE`, `RENTED`, or `MAINTENANCE`.
+- Only administrators may deactivate or reactivate vehicles.
+- Deactivated vehicles remain in the database to preserve
+  reservation, rental, maintenance, and invoice history.
 - Deactivated vehicles must not appear as bookable catalogue entries.
-- Deactivation during an active rental or future confirmed reservation
-  requires an agreed operational procedure.
+- Deactivation is rejected when an active rental or future confirmed
+  reservation exists for the vehicle.
+- Staff must resolve outstanding commitments before deactivation.
+- Reactivation requires an authorized administrator and does not
+  automatically make a vehicle available for a selected date range.
+- Deactivation and reactivation must be validated in the Métier layer.
 
-This proposal requires architecture approval before implementation.
+The Vehicle.active design decision is approved. Its database mapping
+and migration will be implemented as part of the shared schema.
 
 ## 4. Maintenance Business Rules
 
@@ -137,20 +146,42 @@ The shared reservation business service owns availability checks.
 
 ### BR-MNT-04 — Reservation Interaction
 
-- New reservations must be rejected when they conflict with maintenance.
-- Planned maintenance must check existing confirmed reservations and
-  active rentals before being accepted.
-- Conflicts must be resolved through an agreed workflow.
-- Maintenance scheduling must follow the shared vehicle-locking convention
-  when checking and persisting allocation changes.
-- No independent availability algorithm will be implemented.
+- New reservations must be rejected when they overlap scheduled
+  maintenance for the selected vehicle.
+- Maintenance scheduling must check existing confirmed
+  reservations and active rentals before acceptance.
+- If a conflict exists, scheduling is rejected with a clear
+  explanation identifying the affected vehicle and period.
+- Confirmed reservations must never be automatically cancelled
+  or rescheduled by the maintenance module.
+- An authorized administrator or agent must resolve conflicting
+  reservations through the shared reservation workflow before
+  maintenance can be scheduled.
+- Maintenance scheduling and reservation confirmation must use
+  the same vehicle-level locking convention.
+- The conflict check and maintenance insertion must occur
+  within the same database transaction.
+- Intervals use the shared half-open convention [start, end).
 
 ### BR-MNT-05 — History Integrity
 
-- Historical maintenance records should remain traceable.
-- Editing completed maintenance requires authorization.
-- Changes to costs or mileage must not silently erase relevant history.
-- An audit/correction mechanism is proposed but not yet part of the schema.
+- Completed maintenance records must remain traceable.
+- Administrators can authorize corrections to completed records.
+- Agents can create and update planned maintenance records,
+  subject to authorization and conflict validation.
+- Corrections to completed maintenance must preserve the
+  previous values, correction reason, responsible user,
+  and correction timestamp.
+- Historical maintenance records must not be physically deleted.
+- Cancellation of planned maintenance must be explicit and
+  must not erase its history.
+- Maintenance records have a PLANNED, COMPLETED, or CANCELLED lifecycle status.
+- Completed-record corrections create append-only `MaintenanceCorrection` rows
+  containing field name, previous value, replacement value, reason,
+  approving administrator, and correction timestamp.
+- Corrections must be persisted transactionally with the underlying change.
+- The final schema must support the approved correction and
+  cancellation mechanisms before these operations are implemented.
 
 ## 5. Optional Equipment Business Rules
 
@@ -159,7 +190,9 @@ The shared reservation business service owns availability checks.
 - Equipment name must be unique and nonempty.
 - Daily price must be nonnegative.
 - Equipment is active by default.
+- Each extra has a `kind` of `PHYSICAL` or `SERVICE`. Additional drivers use `SERVICE` in V1.
 - Only active equipment is selectable for new reservations.
+- Service-type add-ons have no physical inventory allocation in V1.
 
 ### BR-EQP-02 — Reservation Selection
 
@@ -178,12 +211,26 @@ The shared reservation business service owns availability checks.
 
 ### BR-EQP-04 — Inventory Scope
 
-Equipment stock tracking is not currently defined.
+- Rentique V1 uses a priced optional-extras catalogue.
+- Physical equipment stock quantities are not tracked in V1.
+- Equipment availability depends on catalogue activation,
+  not inventory allocation.
+- Only active extras can be selected for new reservations.
+- Existing reservations retain their equipment selections
+  and agreed daily prices even after catalogue deactivation.
 
-For the initial version, the proposed scope is a priced extras catalogue.
-Physical stock quantities and allocation checks require separate approval.
+### BR-EQP-05 — Additional Drivers
 
-The classification of additional drivers as equipment or service remains open.
+- Additional drivers are classified as service-type add-ons,
+  not physical equipment inventory.
+- For V1, additional-driver pricing may use the existing
+  Equipment and ReservationEquipment structures.
+- Service-type add-ons must be clearly distinguished from
+  physical equipment in the application interface.
+- Additional-driver charges use agreed price snapshots,
+  preserving historical invoice calculations.
+- Driver identity verification is not implemented as a separate add-on feature in V1; any legal/insurance eligibility requirements must be evaluated before offering additional-driver booking in a real deployment.
+- An additional driver is priced as an extra, not as a separate vehicle inventory item.
 
 ## 6. Customer Catalogue Business Rules
 
@@ -212,6 +259,14 @@ Invalid filter combinations must produce a clear validation message.
 - The catalogue must not duplicate reservation conflict logic.
 - Availability displayed to the customer is provisional until the
   reservation transaction successfully commits.
+- Public catalogue browsing does not require authentication.
+- Creating or confirming a reservation requires an authenticated
+  customer account.
+- A vehicle must be administratively active to be bookable.
+- Unauthenticated booking attempts must redirect to login,
+  preserving the intended vehicle and rental dates.
+- Redirected reservation details must be validated again
+  after authentication.
 
 ### BR-CAT-04 — Pricing Display
 
@@ -330,7 +385,8 @@ Proposed operations:
 ## 9. Security and Error Handling
 
 - Server-side validation is mandatory.
-- Administrative actions require the ADMIN role.
+- Category, equipment catalogue, and activation/deactivation administration require the ADMIN role.
+- Authorized ADMIN and AGENT users may create or update vehicle records; server-side permission checks apply to each operation.
 - Maintenance write operations require an authorized AGENT or ADMIN role.
 - Customers cannot modify fleet or maintenance records.
 - Invalid entity references must be rejected.
@@ -356,16 +412,16 @@ Proposed operations:
 
 ## 11. Architecture Dependencies and Open Decisions
 
-Before implementation, confirm:
+Architecture review decisions and remaining implementation work:
 
-1. Vehicle administrative deactivation representation.
-2. Equipment inventory requirements.
-3. Treatment of additional drivers.
-4. Maintenance correction and cancellation policy.
-5. Resolution of maintenance conflicts with confirmed reservations.
-6. Final DAO and service method signatures.
-7. Vehicle status synchronization with rental and maintenance lifecycles.
-8. Category deletion and deactivation policy.
+1. Approved: Vehicle uses a separate administrative `active` flag.
+2. Approved: Equipment uses a priced extras catalogue without stock tracking in V1.
+3. Approved: Additional drivers are service-type add-ons using the existing reservation extras structure in V1.
+4. Approved policy: Maintenance conflicts are rejected, and completed maintenance corrections require an audit trail.
+5. Approved: Vehicle availability and maintenance scheduling use shared transaction and locking conventions.
+6. Pending implementation design: Final Java DAO and service method signatures.
+7. Pending implementation design: Vehicle status synchronization with rental and maintenance lifecycles.
+8. Approved policy: Vehicle categories referenced by existing vehicles cannot be physically deleted; deactivation is preferred.
 
-These proposals must be reviewed with the technical lead before
-changing shared entities, mappings, or database constraints.
+The above policy decisions are agreed. Final Java interfaces, migrations,
+locking tests, and synchronization mechanics must be confirmed before coding.

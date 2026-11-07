@@ -97,7 +97,7 @@ Navigation items must respect the authenticated user's role.
 
 ## 4. Customer Vehicle Catalogue
 
-### Proposed Route
+### Approved Route
 
 GET /vehicles
 
@@ -170,12 +170,13 @@ Availability is provisional until reservation confirmation succeeds.
 
 ## 5. Vehicle Details Page
 
-### Proposed Route
+### Approved Route
 
-GET /vehicles/{id}
+GET /vehicles/details?id={vehicleId}
 
-The final route format must be validated against Tomcat 9 Servlet routing.
-
+The VehicleDetailsServlet is mapped to `/vehicles/details`.
+The vehicle ID is supplied through the `id` query parameter.
+The Servlet validates the ID before calling the Métier layer.
 ### Proposed Servlet
 
 VehicleDetailsServlet
@@ -211,16 +212,21 @@ The final booking action delegates to the shared reservation workflow.
 
 ## 6. Administrator Vehicle Management
 
-### Proposed Routes
+### Approved Routes
 
-GET /admin/vehicles
-GET /admin/vehicles/new
-POST /admin/vehicles
-GET /admin/vehicles/edit
-POST /admin/vehicles/update
+- GET /admin/vehicles
+- GET /admin/vehicles/new
+- POST /admin/vehicles
+- GET /admin/vehicles/edit?id={vehicleId}
+- POST /admin/vehicles/update
+- POST /admin/vehicles/deactivate
+- POST /admin/vehicles/reactivate
 
-These routes are provisional and must align with the shared
-Servlet conventions before implementation.
+Authorized agents can use equivalent list/create/edit/update routes under `/agent/vehicles`.
+Only administrators may deactivate or reactivate vehicles and manage categories.
+The authorization layer enforces operation-level permissions.
+
+All state-changing operations must use POST and enforce CSRF protection.
 
 ### Proposed Servlets
 
@@ -279,11 +285,13 @@ Features:
 - Validate unique names
 - Prevent unsafe deletion
 
-Category deletion policy requires architecture approval.
+Categories referenced by vehicles must not be physically deleted.
+Administrative deactivation is the preferred lifecycle operation,
+subject to the finalized shared schema.
 
 ## 7. Maintenance Management
 
-### Proposed Routes
+### Approved Route Plan
 
 GET /agent/maintenance
 GET /agent/maintenance/new
@@ -339,7 +347,7 @@ with the technical lead.
 
 ## 8. Optional Equipment Management
 
-### Proposed Routes
+### Approved Route Plan
 
 GET /admin/equipment
 GET /admin/equipment/new
@@ -372,6 +380,7 @@ Fields:
 - Name
 - Daily price
 - Active status
+- Extra kind: PHYSICAL or SERVICE
 
 Only active extras appear as selectable options in
 the customer reservation workflow.
@@ -379,7 +388,7 @@ the customer reservation workflow.
 Equipment selection and price snapshots belong to
 the shared reservation module.
 
-Stock tracking is not assumed in this first design.
+V1 intentionally does not track physical stock; extras are classified as PHYSICAL or SERVICE in the shared schema.
 
 ## 9. Forecasting Dashboard UI
 
@@ -391,7 +400,7 @@ shared forecasting model.
 This module owns the dashboard presentation,
 not model training or inference implementation.
 
-### Proposed Route
+### Approved Route
 
 GET /admin/forecasting
 
@@ -443,6 +452,77 @@ ForecastDashboardServlet
 - The UI must work when no trained model is available.
 - Failed training must not remove previously valid results.
 
+### Approved Forecasting Service Contract
+
+The dashboard uses a shared forecasting service implemented in
+the Métier layer. ForecastDashboardServlet is responsible only
+for retrieving results, handling authorized actions, and
+forwarding data to the JSP.
+
+#### ForecastService Operations
+
+- getLatestForecast(): Returns the latest valid forecast.
+- getModelMetrics(): Returns evaluation results for the
+  currently deployed model.
+- getModelStatus(): Returns model availability, version,
+  training timestamp, and last training outcome.
+- retrainModel(): Triggers administrator-authorized model
+  retraining and evaluation.
+
+#### Forecast Data Structure
+
+Each forecast record contains:
+
+- Vehicle category ID and display name
+- Forecast week start date (Monday)
+- Predicted rental starts
+- Forecast generation timestamp
+- Model version
+
+The initial forecast horizon is four upcoming weeks.
+
+#### Model Evaluation Data
+
+The service exposes:
+
+- Algorithm name
+- Model version
+- Training data period
+- Test data period
+- MAE
+- RMSE
+- Baseline MAE
+- Baseline RMSE
+
+Evaluation must use a chronological train/test split.
+
+#### Administrator Retraining
+
+- GET /admin/forecasting displays forecasts and model metrics.
+- The dashboard also shows the most recent retraining outcome and the timestamp of the currently active model.
+- POST /admin/forecasting/retrain requests model retraining.
+- Retraining requires the ADMIN role and CSRF protection.
+- The model is evaluated before being activated.
+- Failed retraining must not replace the previously valid model.
+- The interface displays training success or failure clearly.
+- Retraining must not occur automatically on every dashboard request.
+
+#### Pricing Recommendations
+
+- Pricing suggestions are generated through deterministic
+  business rules using forecast demand.
+- Pricing recommendations are not presented as a separate
+  machine-learning model.
+- Suggested adjustments must include a clear explanation.
+- Suggestions must not automatically modify agreed rental prices.
+
+#### Missing Model Handling
+
+- If no valid model exists, display an informative empty state.
+- Do not fabricate forecast values or evaluation metrics.
+- If a valid previous model exists after a failed retraining
+  attempt, continue displaying its forecasts.
+
 ### Empty State
 
 "No forecast is currently available."
@@ -487,7 +567,24 @@ The dashboard must not display invented prediction values.
 - Charts should include accessible summaries or data tables.
 - Important messages must not depend solely on animations.
 
-## 12. Planned Servlet/JSP Mapping
+## 12. Shared Servlet Routing Conventions
+
+- All routes are relative to the Rentique application context path (e.g., `/rentique`).
+- Path parameters are not required for V1: use validated query parameters for entity IDs.
+- POST requests must include authenticated session, role authorization, and CSRF validation before mutating state.
+- Public catalogue routes begin with `/vehicles`.
+- Administrator routes begin with `/admin`.
+- Agent routes begin with `/agent`.
+- Vehicle details use query parameters for identifiers.
+- GET requests display pages or retrieve information.
+- POST requests perform state-changing operations.
+- Protected routes require server-side authorization.
+- State-changing forms must include CSRF protection.
+- Servlets delegate validation and business operations to Métier services.
+- JSP files remain under `/WEB-INF/views/` and are accessed through Servlet forwarding.
+- Servlet and JSP code must not directly manage Hibernate sessions.
+
+## 13. Planned Servlet/JSP Mapping
 
 | Screen | Servlet | JSP |
 |---|---|---|
@@ -509,7 +606,7 @@ Controllers must delegate business operations to Métier services.
 
 JSP pages must not access Hibernate directly.
 
-## 13. Initial Layout Descriptions
+## 14. Initial Layout Descriptions
 
 ### Customer Catalogue
 
@@ -561,7 +658,7 @@ Main content:
 - Category comparison chart
 - Model information panel
 
-## 14. Error and Empty States
+## 15. Error and Empty States
 
 The interface must handle:
 
@@ -581,21 +678,21 @@ The interface must handle:
 
 Errors must be understandable without exposing internal exceptions.
 
-## 15. Open UI Decisions
+## 16. UI Decisions and Pending Implementation Details
 
-1. Confirm the final public catalogue access policy.
-2. Confirm shared Servlet URL conventions.
+1. Approved: Public catalogue browsing, authenticated reservation submission.
+2. Approved: Query-parameter entity details and `/admin`, `/agent`, `/vehicles` route namespaces.
 3. Confirm image storage and upload strategy.
-4. Confirm vehicle administrative deactivation representation.
-5. Confirm category deletion policy.
-6. Confirm maintenance conflict-resolution workflow.
-7. Confirm how forecasting results are exposed to the UI.
+4. Approved: Separate Vehicle.active flag.
+5. Approved: Deactivate referenced categories; no physical deletion of referenced records.
+6. Approved: Reject conflicting maintenance; resolve reservations separately.
+7. Approved design contract: ForecastService supplies weekly predictions, metrics and status; final Java DTOs pending.
 8. Confirm the charting library and frontend asset policy.
 9. Confirm the shared authentication and navigation components.
 
-These decisions will be reviewed before implementation.
+Remaining open implementation choices: image storage, charts/assets, and shared authentication/navigation components. Policies above are approved.
 
-## 16. Implementation Boundaries
+## 17. Implementation Boundaries
 
 This assignment contains design documentation only.
 
@@ -606,6 +703,6 @@ Do not:
 - Change Maven configuration
 - Implement reservation availability logic
 - Implement forecasting model training
-- Merge the fleet-design branch into main
+- Merge changes into `main` without a reviewed pull request
 
-The next phase begins only after joint architecture review.
+Architecture review is complete at the documentation level. Coding begins after the shared schema, migration sequence, and Java contracts are confirmed.
