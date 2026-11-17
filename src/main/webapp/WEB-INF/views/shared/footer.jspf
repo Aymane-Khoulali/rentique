@@ -1,0 +1,56 @@
+<%@ page pageEncoding="UTF-8" %>
+
+<footer class="site-footer" id="about">
+    <div class="container footer-content">
+
+        <div class="footer-brand">
+            <a class="brand footer-logo"
+               href="<%= request.getContextPath() %>/">
+                RENTIQUE<span class="brand-accent">.</span>
+            </a>
+
+            <p>
+                Intelligent car rental, thoughtfully designed.
+                Discover comfort, elegance, and freedom on every journey.
+            </p>
+        </div>
+
+        <div class="footer-links">
+            <h2>Explore</h2>
+
+            <a href="<%= request.getContextPath() %>/">
+                Home
+            </a>
+
+            <a href="<%= request.getContextPath() %>/vehicles">
+                Our Fleet
+            </a>
+
+            <a href="#about">
+                About Rentique
+            </a>
+        </div>
+
+        <div class="footer-links">
+            <h2>Information</h2>
+
+            <p>Premium rental experience</p>
+            <p>Transparent daily pricing</p>
+            <p>Professional fleet management</p>
+        </div>
+
+    </div>
+
+    <div class="container footer-bottom">
+        <p>&copy; <%= java.time.Year.now().getValue() %>
+            Rentique. All rights reserved.</p>
+
+        <p>Designed with elegance. Built with purpose.</p>
+    </div>
+</footer>
+
+<script src="<%= request.getContextPath() %>/assets/js/rentique.js"
+        defer></script>
+
+</body>
+</html>

@@ -1,0 +1,26 @@
+
+<%@ page contentType="text/html; charset=UTF-8" pageEncoding="UTF-8" %>
+<%
+    String pageTitle = (String) request.getAttribute("pageTitle");
+    if (pageTitle == null || pageTitle.isBlank()) {
+        pageTitle = "Rentique";
+    }
+%>
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="description"
+          content="Rentique — Intelligent Car Rental and Fleet Management Platform">
+
+    <title><%= pageTitle.replace("&", "&amp;")
+                        .replace("<", "&lt;")
+                        .replace(">", "&gt;")
+                        .replace("\"", "&quot;")
+                        .replace("'", "&#39;") %></title>
+
+    <link rel="stylesheet"
+          href="<%= request.getContextPath() %>/assets/css/rentique.css">
+</head>
+<body>

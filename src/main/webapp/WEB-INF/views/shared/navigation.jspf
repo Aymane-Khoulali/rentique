@@ -1,0 +1,57 @@
+
+<%@ page pageEncoding="UTF-8" %>
+
+<a class="skip-link" href="#main-content">Skip to main content</a>
+
+<header class="site-header">
+    <div class="container nav-container">
+
+        <a class="brand" href="<%= request.getContextPath() %>/">
+            RENTIQUE<span class="brand-accent">.</span>
+        </a>
+
+        <nav class="desktop-navigation" aria-label="Main navigation">
+            <a href="<%= request.getContextPath() %>/"
+               class="nav-link">Home</a>
+
+            <a href="<%= request.getContextPath() %>/vehicles"
+               class="nav-link">Our Fleet</a>
+
+            <a href="#about"
+               class="nav-link">About</a>
+        </nav>
+
+        <div class="nav-actions">
+            <a href="<%= request.getContextPath() %>/login"
+               class="btn btn-outline">
+                Sign In
+            </a>
+
+            <button
+                class="mobile-menu-toggle"
+                type="button"
+                aria-label="Toggle navigation menu"
+                aria-expanded="false"
+                aria-controls="mobile-navigation">
+                <span></span>
+                <span></span>
+                <span></span>
+            </button>
+        </div>
+
+    </div>
+
+    <nav id="mobile-navigation"
+         class="mobile-navigation"
+         aria-label="Mobile navigation"
+         hidden>
+
+        <a href="<%= request.getContextPath() %>/">Home</a>
+
+        <a href="<%= request.getContextPath() %>/vehicles">Our Fleet</a>
+
+        <a href="#about">About</a>
+
+        <a href="<%= request.getContextPath() %>/login">Sign In</a>
+    </nav>
+</header>
