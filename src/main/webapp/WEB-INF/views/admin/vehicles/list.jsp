@@ -1,12 +1,7 @@
 <%@ page contentType="text/html; charset=UTF-8" pageEncoding="UTF-8" %>
-<%
-    request.setAttribute(
-        "pageTitle",
-        "Fleet Management | Rentique"
-    );
-%>
-
-<%@ include file="/WEB-INF/views/shared/header.jspf" %>
+<jsp:include page="/WEB-INF/views/shared/header.jsp">
+    <jsp:param name="pageTitle" value="Fleet Management | Rentique" />
+</jsp:include>
 <%@ include file="/WEB-INF/views/shared/navigation.jspf" %>
 
 <main id="main-content">
@@ -30,7 +25,7 @@
                 </div>
 
                 <a class="btn btn-primary"
-                   href="<%= request.getContextPath() %>/admin-vehicle-form-demo.jsp">
+                   href="${pageContext.request.contextPath}/admin-vehicle-form-demo.jsp">
                     + Add Vehicle
                 </a>
 

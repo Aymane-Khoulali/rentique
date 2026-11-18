@@ -6,15 +6,15 @@
 <header class="site-header">
     <div class="container nav-container">
 
-        <a class="brand" href="<%= request.getContextPath() %>/">
+        <a class="brand" href="${pageContext.request.contextPath}/">
             RENTIQUE<span class="brand-accent">.</span>
         </a>
 
         <nav class="desktop-navigation" aria-label="Main navigation">
-            <a href="<%= request.getContextPath() %>/"
+            <a href="${pageContext.request.contextPath}/"
                class="nav-link">Home</a>
 
-            <a href="<%= request.getContextPath() %>/vehicles"
+            <a href="${pageContext.request.contextPath}/catalogue-demo.jsp"
                class="nav-link">Our Fleet</a>
 
             <a href="#about"
@@ -22,10 +22,10 @@
         </nav>
 
         <div class="nav-actions">
-            <a href="<%= request.getContextPath() %>/login"
-               class="btn btn-outline">
-                Sign In
-            </a>
+            <span class="btn btn-outline" aria-disabled="true"
+                  title="Sign in will be available after authentication integration">
+                Sign In (coming soon)
+            </span>
 
             <button
                 class="mobile-menu-toggle"
@@ -46,12 +46,12 @@
          aria-label="Mobile navigation"
          hidden>
 
-        <a href="<%= request.getContextPath() %>/">Home</a>
+        <a href="${pageContext.request.contextPath}/">Home</a>
 
-        <a href="<%= request.getContextPath() %>/vehicles">Our Fleet</a>
+        <a href="${pageContext.request.contextPath}/catalogue-demo.jsp">Our Fleet</a>
 
         <a href="#about">About</a>
 
-        <a href="<%= request.getContextPath() %>/login">Sign In</a>
+        <span aria-disabled="true">Sign In (coming soon)</span>
     </nav>
 </header>

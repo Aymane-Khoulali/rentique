@@ -1,14 +1,8 @@
 <%@ page contentType="text/html; charset=UTF-8" pageEncoding="UTF-8" %>
-<%
-    request.setAttribute(
-        "pageTitle",
-        "Mercedes-Benz E-Class | Rentique"
-    );
-%>
-
-<%@ include file="/WEB-INF/views/shared/header.jspf" %>
-<link rel="stylesheet"
-    href="<%= request.getContextPath() %>/assets/css/vehicle-details.css">
+<jsp:include page="/WEB-INF/views/shared/header.jsp">
+    <jsp:param name="pageTitle" value="Mercedes-Benz E-Class | Rentique" />
+    <jsp:param name="pageStylesheet" value="vehicle-details.css" />
+</jsp:include>
 <%@ include file="/WEB-INF/views/shared/navigation.jspf" %>
 
 <main id="main-content">
@@ -17,11 +11,11 @@
         <div class="container">
 
             <nav class="details-breadcrumb" aria-label="Breadcrumb">
-                <a href="<%= request.getContextPath() %>/">
+                <a href="${pageContext.request.contextPath}/">
                     Home
                 </a>
                 <span aria-hidden="true">/</span>
-                <a href="<%= request.getContextPath() %>/catalogue-demo.jsp">
+                <a href="${pageContext.request.contextPath}/catalogue-demo.jsp">
                     Our Fleet
                 </a>
                 <span aria-hidden="true">/</span>
@@ -215,7 +209,7 @@
 
 </main>
 
-<script src="<%= request.getContextPath() %>/assets/js/vehicle-details.js"
+<script src="${pageContext.request.contextPath}/assets/js/vehicle-details.js"
         defer></script>
 
 <%@ include file="/WEB-INF/views/shared/footer.jspf" %>

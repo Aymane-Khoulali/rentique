@@ -1,9 +1,7 @@
 <%@ page contentType="text/html; charset=UTF-8" pageEncoding="UTF-8" %>
-<%
-    request.setAttribute("pageTitle", "Rentique | Premium Car Rental");
-%>
-
-<%@ include file="/WEB-INF/views/shared/header.jspf" %>
+<jsp:include page="/WEB-INF/views/shared/header.jsp">
+    <jsp:param name="pageTitle" value="Rentique | Premium Car Rental" />
+</jsp:include>
 <%@ include file="/WEB-INF/views/shared/navigation.jspf" %>
 
 <main id="main-content">

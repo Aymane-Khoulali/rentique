@@ -1,9 +1,7 @@
 <%@ page contentType="text/html; charset=UTF-8" pageEncoding="UTF-8" %>
-<%
-    request.setAttribute("pageTitle", "Add Vehicle | Rentique");
-%>
-
-<%@ include file="/WEB-INF/views/shared/header.jspf" %>
+<jsp:include page="/WEB-INF/views/shared/header.jsp">
+    <jsp:param name="pageTitle" value="Add Vehicle | Rentique" />
+</jsp:include>
 <%@ include file="/WEB-INF/views/shared/navigation.jspf" %>
 
 <main id="main-content">
@@ -12,9 +10,9 @@
         <div class="container">
 
             <nav class="details-breadcrumb" aria-label="Breadcrumb">
-                <a href="<%= request.getContextPath() %>/">Home</a>
+                <a href="${pageContext.request.contextPath}/">Home</a>
                 <span aria-hidden="true">/</span>
-                <a href="<%= request.getContextPath() %>/admin-vehicles-demo.jsp">
+                <a href="${pageContext.request.contextPath}/admin-vehicles-demo.jsp">
                     Fleet Management
                 </a>
                 <span aria-hidden="true">/</span>
@@ -220,7 +218,7 @@
                                 </button>
 
                                 <a class="btn btn-outline"
-                                   href="<%= request.getContextPath() %>/admin-vehicles-demo.jsp">
+                                   href="${pageContext.request.contextPath}/admin-vehicles-demo.jsp">
                                     Back to fleet
                                 </a>
                             </div>
@@ -271,7 +269,7 @@
 
 </main>
 
-<script src="<%= request.getContextPath() %>/assets/js/admin-vehicle-form.js"
+<script src="${pageContext.request.contextPath}/assets/js/admin-vehicle-form.js"
         defer></script>
 
 <%@ include file="/WEB-INF/views/shared/footer.jspf" %>

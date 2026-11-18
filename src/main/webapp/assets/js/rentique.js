@@ -74,3 +74,11 @@ document.addEventListener("DOMContentLoaded", function () {
 
     closeMenu();
 });
+
+// Keep the static demo footer year current without Java code in JSP.
+document.addEventListener("DOMContentLoaded", function () {
+    const year = document.getElementById("rentique-copyright-year");
+    if (year) {
+        year.textContent = String(new Date().getFullYear());
+    }
+});

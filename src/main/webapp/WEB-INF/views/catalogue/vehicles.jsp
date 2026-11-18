@@ -1,8 +1,7 @@
 <%@ page contentType="text/html; charset=UTF-8" pageEncoding="UTF-8" %>
-<%
-    request.setAttribute("pageTitle", "Explore Our Fleet | Rentique");
-%>
-<%@ include file="/WEB-INF/views/shared/header.jspf" %>
+<jsp:include page="/WEB-INF/views/shared/header.jsp">
+    <jsp:param name="pageTitle" value="Explore Our Fleet | Rentique" />
+</jsp:include>
 <%@ include file="/WEB-INF/views/shared/navigation.jspf" %>
 
 <main id="main-content">
@@ -104,7 +103,7 @@
                         <p class="vehicle-specs">Petrol · Manual · 5 seats</p>
                         <p class="vehicle-price"><strong>280 MAD</strong> / day</p>
                         <a class="btn btn-outline"
-                           href="<%= request.getContextPath() %>/">
+                           href="${pageContext.request.contextPath}/vehicle-details-demo.jsp">
                             View details (demo)
                         </a>
                     </div>
@@ -126,7 +125,7 @@
                         <p class="vehicle-specs">Diesel · Automatic · 5 seats</p>
                         <p class="vehicle-price"><strong>650 MAD</strong> / day</p>
                         <a class="btn btn-outline"
-                           href="<%= request.getContextPath() %>/">
+                           href="${pageContext.request.contextPath}/vehicle-details-demo.jsp">
                             View details (demo)
                         </a>
                     </div>
@@ -148,7 +147,7 @@
                         <p class="vehicle-specs">Hybrid · Automatic · 5 seats</p>
                         <p class="vehicle-price"><strong>1,200 MAD</strong> / day</p>
                         <a class="btn btn-outline"
-                           href="<%= request.getContextPath() %>/">
+                           href="${pageContext.request.contextPath}/vehicle-details-demo.jsp">
                             View details (demo)
                         </a>
                     </div>
@@ -170,7 +169,7 @@
                         <p class="vehicle-specs">Electric · Automatic · 5 seats</p>
                         <p class="vehicle-price"><strong>480 MAD</strong> / day</p>
                         <a class="btn btn-outline"
-                           href="<%= request.getContextPath() %>/">
+                           href="${pageContext.request.contextPath}/vehicle-details-demo.jsp">
                             View details (demo)
                         </a>
                     </div>
@@ -188,6 +187,6 @@
 
 </main>
 
-<script src="<%= request.getContextPath() %>/assets/js/catalogue.js" defer></script>
+<script src="${pageContext.request.contextPath}/assets/js/catalogue.js" defer></script>
 
 <%@ include file="/WEB-INF/views/shared/footer.jspf" %>

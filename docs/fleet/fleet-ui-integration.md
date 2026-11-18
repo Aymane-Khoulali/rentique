@@ -268,3 +268,21 @@ Assignment 3 does not modify:
 
 The Fleet UI Foundation is ready for architecture review
 and future backend integration.
+
+## Scriptlet-free integration review
+
+The Assignment 3 JSP review removes Java scriptlets and uses standard JSP
+expression language for the web application context path. Page titles are
+passed as fixed parameters by internal JSP includes, not received from
+untrusted user input. The shared footer year is refreshed by client-side JS.
+
+For **local UI demonstrations only**, navigation to the sample catalogue and
+vehicle details page uses the existing `*-demo.jsp` entry points. Sign-in is
+shown as unavailable until the authentication workflow is implemented.
+Sample vehicle detail links all lead to the one illustrative Mercedes-Benz
+E-Class page; they are not data-backed vehicle detail links.
+
+Administrator demo entry pages remain accessible without authentication and
+must be removed or access-controlled before any shared or production-style
+deployment. This review does not provide security controls, real persistence,
+or reservation availability. Keep demo builds local only.

@@ -5,7 +5,7 @@
 
         <div class="footer-brand">
             <a class="brand footer-logo"
-               href="<%= request.getContextPath() %>/">
+               href="${pageContext.request.contextPath}/">
                 RENTIQUE<span class="brand-accent">.</span>
             </a>
 
@@ -18,11 +18,11 @@
         <div class="footer-links">
             <h2>Explore</h2>
 
-            <a href="<%= request.getContextPath() %>/">
+            <a href="${pageContext.request.contextPath}/">
                 Home
             </a>
 
-            <a href="<%= request.getContextPath() %>/vehicles">
+            <a href="${pageContext.request.contextPath}/catalogue-demo.jsp">
                 Our Fleet
             </a>
 
@@ -42,14 +42,14 @@
     </div>
 
     <div class="container footer-bottom">
-        <p>&copy; <%= java.time.Year.now().getValue() %>
+        <p>&copy; <span id="rentique-copyright-year">2026</span>
             Rentique. All rights reserved.</p>
 
         <p>Designed with elegance. Built with purpose.</p>
     </div>
 </footer>
 
-<script src="<%= request.getContextPath() %>/assets/js/rentique.js"
+<script src="${pageContext.request.contextPath}/assets/js/rentique.js"
         defer></script>
 
 </body>
