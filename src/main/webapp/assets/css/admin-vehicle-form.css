@@ -1,0 +1,156 @@
+/* ================================================
+   RENTIQUE — ADMIN VEHICLE FORM
+   Assignment 3: Fleet UI Foundation
+   ================================================ */
+
+.admin-form-layout {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 320px;
+    align-items: start;
+    gap: 28px;
+    margin-top: 34px;
+}
+
+.admin-form-card {
+    min-width: 0;
+}
+
+.admin-form-card .card-body {
+    padding: 38px;
+}
+
+.admin-form-card h2 {
+    margin-bottom: 30px;
+    font-size: 2rem;
+}
+
+.admin-form-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 4px 24px;
+}
+
+.admin-form-grid .form-group {
+    min-width: 0;
+}
+
+.admin-field-hint {
+    margin: 2px 0 0;
+    color: var(--color-muted);
+    font-size: 0.8rem;
+}
+
+.admin-form-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px;
+    margin-top: 32px;
+    padding-top: 26px;
+    border-top: 1px solid var(--color-border);
+}
+
+.admin-form-actions .btn {
+    min-width: 140px;
+}
+
+.admin-form-info {
+    position: sticky;
+    top: 24px;
+}
+
+.admin-form-info .card-body {
+    padding: 30px;
+}
+
+.admin-form-info h2 {
+    margin-bottom: 20px;
+    font-size: 1.8rem;
+}
+
+.admin-form-info .text-muted {
+    margin-bottom: 18px;
+    font-size: 0.9rem;
+}
+
+.admin-form-info .status-badge {
+    margin-top: 6px;
+}
+
+.admin-form-feedback {
+    margin-top: 26px;
+    padding: 18px 20px;
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-sm);
+    background: var(--color-ivory);
+    font-size: 0.9rem;
+}
+
+.admin-form-feedback[hidden] {
+    display: none;
+}
+
+.admin-form-feedback.is-valid {
+    border-color: #B8DCC8;
+    background: #EAF6EF;
+    color: #176442;
+}
+
+.admin-form-feedback.is-invalid {
+    border-color: #F0C7C1;
+    background: #FFF0EE;
+    color: #9D2419;
+}
+
+.admin-form-feedback strong {
+    display: block;
+    margin-bottom: 6px;
+}
+
+.admin-form-feedback p {
+    margin: 0;
+}
+
+@media (max-width: 1050px) {
+    .admin-form-layout {
+        grid-template-columns: minmax(0, 1fr) 270px;
+        gap: 20px;
+    }
+
+    .admin-form-card .card-body {
+        padding: 28px;
+    }
+}
+
+@media (max-width: 850px) {
+    .admin-form-layout {
+        grid-template-columns: 1fr;
+    }
+
+    .admin-form-info {
+        position: static;
+    }
+}
+
+@media (max-width: 600px) {
+    .admin-form-grid {
+        grid-template-columns: 1fr;
+        gap: 0;
+    }
+
+    .admin-form-card .card-body,
+    .admin-form-info .card-body {
+        padding: 22px;
+    }
+
+    .admin-form-actions {
+        flex-direction: column;
+    }
+
+    .admin-form-actions .btn {
+        width: 100%;
+    }
+
+    .admin-form-card h2 {
+        font-size: 1.7rem;
+    }
+}

@@ -1,0 +1,57 @@
+
+<%@ page pageEncoding="UTF-8" %>
+
+<a class="skip-link" href="#main-content">Skip to main content</a>
+
+<header class="site-header">
+    <div class="container nav-container">
+
+        <a class="brand" href="${pageContext.request.contextPath}/">
+            RENTIQUE<span class="brand-accent">.</span>
+        </a>
+
+        <nav class="desktop-navigation" aria-label="Main navigation">
+            <a href="${pageContext.request.contextPath}/"
+               class="nav-link">Home</a>
+
+            <a href="${pageContext.request.contextPath}/catalogue-demo.jsp"
+               class="nav-link">Our Fleet</a>
+
+            <a href="#about"
+               class="nav-link">About</a>
+        </nav>
+
+        <div class="nav-actions">
+            <span class="btn btn-outline" aria-disabled="true"
+                  title="Sign in will be available after authentication integration">
+                Sign In (coming soon)
+            </span>
+
+            <button
+                class="mobile-menu-toggle"
+                type="button"
+                aria-label="Toggle navigation menu"
+                aria-expanded="false"
+                aria-controls="mobile-navigation">
+                <span></span>
+                <span></span>
+                <span></span>
+            </button>
+        </div>
+
+    </div>
+
+    <nav id="mobile-navigation"
+         class="mobile-navigation"
+         aria-label="Mobile navigation"
+         hidden>
+
+        <a href="${pageContext.request.contextPath}/">Home</a>
+
+        <a href="${pageContext.request.contextPath}/catalogue-demo.jsp">Our Fleet</a>
+
+        <a href="#about">About</a>
+
+        <span aria-disabled="true">Sign In (coming soon)</span>
+    </nav>
+</header>

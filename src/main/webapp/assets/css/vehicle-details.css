@@ -1,0 +1,265 @@
+/* ================================================
+   RENTIQUE — VEHICLE DETAILS
+   Assignment 3: Fleet UI Foundation
+   ================================================ */
+
+.vehicle-details-section {
+    padding-top: 48px;
+}
+
+.details-breadcrumb {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 12px;
+    margin-bottom: 42px;
+    color: var(--color-muted);
+    font-size: 0.85rem;
+}
+
+.details-breadcrumb a {
+    transition: color var(--transition);
+}
+
+.details-breadcrumb a:hover {
+    color: #806536;
+}
+
+.details-breadcrumb [aria-current="page"] {
+    color: var(--color-charcoal);
+    font-weight: 600;
+}
+
+.details-heading {
+    display: flex;
+    align-items: end;
+    justify-content: space-between;
+    gap: 24px;
+    margin-bottom: 36px;
+}
+
+.details-heading .page-title {
+    margin-bottom: 12px;
+    font-size: clamp(2.3rem, 4vw, 3.8rem);
+}
+
+.details-heading .text-muted {
+    margin-bottom: 0;
+}
+
+.details-heading-price {
+    display: flex;
+    align-items: baseline;
+    gap: 8px;
+    white-space: nowrap;
+}
+
+.details-heading-price strong {
+    font-size: 1.9rem;
+}
+
+.details-heading-price span {
+    color: var(--color-muted);
+    font-size: 0.9rem;
+}
+
+.details-layout {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 350px;
+    gap: 36px;
+    align-items: start;
+}
+
+.details-main {
+    min-width: 0;
+}
+
+.vehicle-details-image {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 430px;
+    padding: 36px;
+    border-radius: var(--radius-lg);
+    background: linear-gradient(135deg, #25272C, #99815C);
+    color: var(--color-white);
+    text-align: center;
+}
+
+.vehicle-details-image > div {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 12px;
+}
+
+.details-image-label {
+    margin-bottom: 24px;
+    font-size: 0.7rem;
+    font-weight: 700;
+    letter-spacing: 0.2em;
+}
+
+.vehicle-details-image strong {
+    font-family: var(--font-heading);
+    font-size: clamp(2rem, 4vw, 3.5rem);
+    letter-spacing: 0.08em;
+}
+
+.vehicle-details-image > div > span:last-child {
+    font-size: 1.2rem;
+    letter-spacing: 0.2em;
+}
+
+.details-description {
+    padding-block: 54px 36px;
+}
+
+.details-description h2 {
+    margin-bottom: 20px;
+    font-size: clamp(1.8rem, 3vw, 2.7rem);
+}
+
+.details-description .text-muted {
+    max-width: 650px;
+}
+
+.details-specifications {
+    padding: 36px;
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-md);
+    background: var(--color-white);
+}
+
+.details-specifications h2 {
+    margin-bottom: 28px;
+    font-size: 1.8rem;
+}
+
+.specifications-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 26px;
+}
+
+.specification-item {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    padding-bottom: 16px;
+    border-bottom: 1px solid var(--color-border);
+}
+
+.specification-item span {
+    color: var(--color-muted);
+    font-size: 0.85rem;
+}
+
+.specification-item strong {
+    font-size: 1rem;
+    font-weight: 600;
+}
+
+/* RENTAL DATE PANEL */
+
+.details-booking-panel {
+    position: sticky;
+    top: 24px;
+}
+
+.details-booking-panel h2 {
+    margin-bottom: 14px;
+    font-size: 1.9rem;
+}
+
+.details-booking-panel .text-muted {
+    font-size: 0.9rem;
+}
+
+.details-booking-panel form {
+    margin-top: 28px;
+}
+
+.details-booking-panel .btn {
+    width: 100%;
+}
+
+.details-availability {
+    margin-block: 28px;
+    padding: 18px;
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-sm);
+    background: var(--color-ivory);
+}
+
+.details-availability p {
+    margin-top: 12px;
+    margin-bottom: 0;
+    color: var(--color-muted);
+    font-size: 0.85rem;
+}
+
+.details-disclaimer {
+    margin-top: 14px;
+    margin-bottom: 0;
+    color: var(--color-muted);
+    font-size: 0.78rem;
+    text-align: center;
+}
+
+/* RESPONSIVE LAYOUT */
+
+@media (max-width: 1050px) {
+    .details-layout {
+        grid-template-columns: minmax(0, 1fr) 310px;
+        gap: 24px;
+    }
+}
+
+@media (max-width: 850px) {
+    .details-layout {
+        grid-template-columns: 1fr;
+    }
+
+    .details-booking-panel {
+        position: static;
+    }
+
+    .vehicle-details-image {
+        min-height: 360px;
+    }
+}
+
+@media (max-width: 600px) {
+    .vehicle-details-section {
+        padding-top: 28px;
+    }
+
+    .details-heading {
+        flex-direction: column;
+        align-items: flex-start;
+        gap: 18px;
+    }
+
+    .details-breadcrumb {
+        margin-bottom: 28px;
+    }
+
+    .vehicle-details-image {
+        min-height: 280px;
+        padding: 24px;
+    }
+
+    .details-specifications {
+        padding: 24px;
+    }
+
+    .specifications-grid {
+        grid-template-columns: 1fr;
+        gap: 18px;
+    }
+
+    .details-description {
+        padding-block: 36px 28px;
+    }
+}
