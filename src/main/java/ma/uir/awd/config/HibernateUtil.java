@@ -5,6 +5,7 @@ import java.util.Map;
 import org.hibernate.SessionFactory;
 import org.hibernate.cfg.Configuration;
 
+import ma.uir.awd.entity.Equipment;
 import ma.uir.awd.entity.Vehicle;
 import ma.uir.awd.entity.VehicleCategory;
 
@@ -58,6 +59,7 @@ public final class HibernateUtil {
 
             configuration.addAnnotatedClass(VehicleCategory.class);
             configuration.addAnnotatedClass(Vehicle.class);
+            configuration.addAnnotatedClass(Equipment.class);
 
             sessionFactory = configuration.buildSessionFactory();
         }

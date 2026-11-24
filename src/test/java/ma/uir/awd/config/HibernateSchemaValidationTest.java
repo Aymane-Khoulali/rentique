@@ -3,6 +3,7 @@ package ma.uir.awd.config;
 import javax.persistence.metamodel.Attribute;
 import javax.persistence.metamodel.EntityType;
 
+import ma.uir.awd.entity.Equipment;
 import ma.uir.awd.entity.Vehicle;
 import ma.uir.awd.entity.VehicleCategory;
 
@@ -24,8 +25,12 @@ public final class HibernateSchemaValidationTest {
             EntityType<Vehicle> vehicleType =
                     factory.getMetamodel().entity(Vehicle.class);
 
+            EntityType<Equipment> equipmentType =
+                    factory.getMetamodel().entity(Equipment.class);
+
             System.out.println("PASS: VehicleCategory registered");
             System.out.println("PASS: Vehicle registered");
+            System.out.println("PASS: Equipment registered");
             System.out.println("PASS: Hibernate schema validation completed");
 
             Attribute<? super Vehicle, ?> categoryAttribute =
@@ -51,6 +56,10 @@ public final class HibernateSchemaValidationTest {
                 throw new AssertionError("Category metadata mismatch");
             }
 
+            if (!equipmentType.getJavaType().equals(Equipment.class)) {
+                throw new AssertionError("Equipment metadata mismatch");
+            }
+
             try (Session session = factory.openSession()) {
                 Number categories = (Number) session.createNativeQuery(
                         "SELECT COUNT(*) FROM vehicle_categories"
@@ -58,6 +67,10 @@ public final class HibernateSchemaValidationTest {
 
                 Number vehicles = (Number) session.createNativeQuery(
                         "SELECT COUNT(*) FROM vehicles"
+                ).getSingleResult();
+
+                Number equipment = (Number) session.createNativeQuery(
+                        "SELECT COUNT(*) FROM equipment"
                 ).getSingleResult();
 
                 System.out.println(
@@ -69,10 +82,15 @@ public final class HibernateSchemaValidationTest {
                         "PASS: vehicles accessible (rows: "
                                 + vehicles.longValue() + ")"
                 );
+
+                System.out.println(
+                        "PASS: equipment accessible (rows: "
+                                + equipment.longValue() + ")"
+                );
             }
 
             System.out.println(
-                    "Hibernate entity integration: 6 passed, 0 failed"
+                    "Hibernate entity integration: 8 passed, 0 failed"
             );
         } finally {
             HibernateUtil.shutdown();
