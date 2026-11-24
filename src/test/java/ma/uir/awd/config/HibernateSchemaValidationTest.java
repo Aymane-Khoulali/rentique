@@ -5,6 +5,7 @@ import javax.persistence.metamodel.EntityType;
 
 import ma.uir.awd.entity.Equipment;
 import ma.uir.awd.entity.Maintenance;
+import ma.uir.awd.entity.User;
 import ma.uir.awd.entity.Vehicle;
 import ma.uir.awd.entity.VehicleCategory;
 
@@ -32,14 +33,15 @@ public final class HibernateSchemaValidationTest {
             EntityType<Maintenance> maintenanceType =
                     factory.getMetamodel().entity(Maintenance.class);
 
+            EntityType<User> userType =
+                    factory.getMetamodel().entity(User.class);
+
             System.out.println("PASS: VehicleCategory registered");
             System.out.println("PASS: Vehicle registered");
             System.out.println("PASS: Equipment registered");
             System.out.println("PASS: Maintenance registered");
-
-            System.out.println(
-                    "PASS: Hibernate schema validation completed"
-            );
+            System.out.println("PASS: User registered");
+            System.out.println("PASS: Hibernate schema validation completed");
 
             Attribute<? super Vehicle, ?> categoryAttribute =
                     vehicleType.getAttribute("category");
@@ -76,10 +78,10 @@ public final class HibernateSchemaValidationTest {
             if (!categoryType.getJavaType()
                     .equals(VehicleCategory.class)
                     || !equipmentType.getJavaType()
-                    .equals(Equipment.class)) {
-                throw new AssertionError(
-                        "Entity metadata mismatch"
-                );
+                    .equals(Equipment.class)
+                    || !userType.getJavaType()
+                    .equals(User.class)) {
+                throw new AssertionError("Entity metadata mismatch");
             }
 
             try (Session session = factory.openSession()) {
@@ -87,7 +89,8 @@ public final class HibernateSchemaValidationTest {
                     "vehicle_categories",
                     "vehicles",
                     "equipment",
-                    "maintenance"
+                    "maintenance",
+                    "users"
                 };
 
                 for (String table : tables) {
@@ -103,7 +106,7 @@ public final class HibernateSchemaValidationTest {
             }
 
             System.out.println(
-                    "Hibernate entity integration: 11 passed, 0 failed"
+                    "Hibernate entity integration: 13 passed, 0 failed"
             );
 
         } finally {
