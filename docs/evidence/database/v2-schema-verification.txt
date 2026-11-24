@@ -1,0 +1,11 @@
+Enter password: 
+version	description	success
+1	create schema metadata	1
+2	create application schema	1
+application_tables
+13
+CONSTRAINT_TYPE	total
+CHECK	34
+FOREIGN KEY	13
+distinct_secondary_indexes
+24
