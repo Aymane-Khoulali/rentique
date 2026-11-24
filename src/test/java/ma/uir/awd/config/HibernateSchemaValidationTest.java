@@ -3,6 +3,7 @@ package ma.uir.awd.config;
 import javax.persistence.metamodel.Attribute;
 import javax.persistence.metamodel.EntityType;
 
+import ma.uir.awd.entity.AgencySettings;
 import ma.uir.awd.entity.Equipment;
 import ma.uir.awd.entity.Maintenance;
 import ma.uir.awd.entity.User;
@@ -19,7 +20,8 @@ public final class HibernateSchemaValidationTest {
 
     public static void main(String[] args) {
         try {
-            SessionFactory factory = HibernateUtil.getSessionFactory();
+            SessionFactory factory =
+                    HibernateUtil.getSessionFactory();
 
             EntityType<VehicleCategory> categoryType =
                     factory.getMetamodel().entity(VehicleCategory.class);
@@ -36,12 +38,19 @@ public final class HibernateSchemaValidationTest {
             EntityType<User> userType =
                     factory.getMetamodel().entity(User.class);
 
+            EntityType<AgencySettings> settingsType =
+                    factory.getMetamodel().entity(AgencySettings.class);
+
             System.out.println("PASS: VehicleCategory registered");
             System.out.println("PASS: Vehicle registered");
             System.out.println("PASS: Equipment registered");
             System.out.println("PASS: Maintenance registered");
             System.out.println("PASS: User registered");
-            System.out.println("PASS: Hibernate schema validation completed");
+            System.out.println("PASS: AgencySettings registered");
+
+            System.out.println(
+                    "PASS: Hibernate schema validation completed"
+            );
 
             Attribute<? super Vehicle, ?> categoryAttribute =
                     vehicleType.getAttribute("category");
@@ -80,8 +89,12 @@ public final class HibernateSchemaValidationTest {
                     || !equipmentType.getJavaType()
                     .equals(Equipment.class)
                     || !userType.getJavaType()
-                    .equals(User.class)) {
-                throw new AssertionError("Entity metadata mismatch");
+                    .equals(User.class)
+                    || !settingsType.getJavaType()
+                    .equals(AgencySettings.class)) {
+                throw new AssertionError(
+                        "Entity metadata mismatch"
+                );
             }
 
             try (Session session = factory.openSession()) {
@@ -90,7 +103,8 @@ public final class HibernateSchemaValidationTest {
                     "vehicles",
                     "equipment",
                     "maintenance",
-                    "users"
+                    "users",
+                    "agency_settings"
                 };
 
                 for (String table : tables) {
@@ -106,7 +120,7 @@ public final class HibernateSchemaValidationTest {
             }
 
             System.out.println(
-                    "Hibernate entity integration: 13 passed, 0 failed"
+                    "Hibernate entity integration: 15 passed, 0 failed"
             );
 
         } finally {

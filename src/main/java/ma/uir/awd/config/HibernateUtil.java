@@ -5,6 +5,7 @@ import java.util.Map;
 import org.hibernate.SessionFactory;
 import org.hibernate.cfg.Configuration;
 
+import ma.uir.awd.entity.AgencySettings;
 import ma.uir.awd.entity.Equipment;
 import ma.uir.awd.entity.Maintenance;
 import ma.uir.awd.entity.User;
@@ -64,6 +65,7 @@ public final class HibernateUtil {
             configuration.addAnnotatedClass(Equipment.class);
             configuration.addAnnotatedClass(Maintenance.class);
             configuration.addAnnotatedClass(User.class);
+            configuration.addAnnotatedClass(AgencySettings.class);
 
             sessionFactory = configuration.buildSessionFactory();
         }
