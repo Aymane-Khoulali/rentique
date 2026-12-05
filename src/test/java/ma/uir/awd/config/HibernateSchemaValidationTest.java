@@ -5,6 +5,7 @@ import javax.persistence.metamodel.EntityType;
 
 import ma.uir.awd.entity.AgencySettings;
 import ma.uir.awd.entity.Equipment;
+import ma.uir.awd.entity.Invoice;
 import ma.uir.awd.entity.Maintenance;
 import ma.uir.awd.entity.Rental;
 import ma.uir.awd.entity.Reservation;
@@ -35,8 +36,11 @@ public final class HibernateSchemaValidationTest {
                     AgencySettings.class,
                     Reservation.class,
                     ReservationEquipment.class,
-                    Rental.class
+                    Rental.class,
+                    Invoice.class
             };
+
+            int passed = 0;
 
             for (Class<?> entity : entities) {
                 factory.getMetamodel().entity(entity);
@@ -44,11 +48,13 @@ public final class HibernateSchemaValidationTest {
                 System.out.println(
                     "PASS: " + entity.getSimpleName() + " registered"
                 );
+                passed++;
             }
 
             System.out.println(
                     "PASS: Hibernate schema validation completed"
             );
+            passed++;
 
             checkRelationship(
                     factory.getMetamodel().entity(Vehicle.class),
@@ -56,6 +62,7 @@ public final class HibernateSchemaValidationTest {
                     VehicleCategory.class,
                     Attribute.PersistentAttributeType.MANY_TO_ONE
             );
+            passed++;
 
             checkRelationship(
                     factory.getMetamodel().entity(Maintenance.class),
@@ -63,6 +70,7 @@ public final class HibernateSchemaValidationTest {
                     Vehicle.class,
                     Attribute.PersistentAttributeType.MANY_TO_ONE
             );
+            passed++;
 
             checkRelationship(
                     factory.getMetamodel().entity(Reservation.class),
@@ -70,6 +78,7 @@ public final class HibernateSchemaValidationTest {
                     User.class,
                     Attribute.PersistentAttributeType.MANY_TO_ONE
             );
+            passed++;
 
             checkRelationship(
                     factory.getMetamodel().entity(Reservation.class),
@@ -77,6 +86,7 @@ public final class HibernateSchemaValidationTest {
                     Vehicle.class,
                     Attribute.PersistentAttributeType.MANY_TO_ONE
             );
+            passed++;
 
             checkRelationship(
                     factory.getMetamodel().entity(
@@ -86,6 +96,7 @@ public final class HibernateSchemaValidationTest {
                     Reservation.class,
                     Attribute.PersistentAttributeType.MANY_TO_ONE
             );
+            passed++;
 
             checkRelationship(
                     factory.getMetamodel().entity(
@@ -95,6 +106,7 @@ public final class HibernateSchemaValidationTest {
                     Equipment.class,
                     Attribute.PersistentAttributeType.MANY_TO_ONE
             );
+            passed++;
 
             checkRelationship(
                     factory.getMetamodel().entity(Rental.class),
@@ -102,6 +114,7 @@ public final class HibernateSchemaValidationTest {
                     Reservation.class,
                     Attribute.PersistentAttributeType.ONE_TO_ONE
             );
+            passed++;
 
             checkRelationship(
                     factory.getMetamodel().entity(Rental.class),
@@ -109,6 +122,15 @@ public final class HibernateSchemaValidationTest {
                     User.class,
                     Attribute.PersistentAttributeType.MANY_TO_ONE
             );
+            passed++;
+
+            checkRelationship(
+                    factory.getMetamodel().entity(Invoice.class),
+                    "rental",
+                    Rental.class,
+                    Attribute.PersistentAttributeType.ONE_TO_ONE
+            );
+            passed++;
 
             try (Session session = factory.openSession()) {
                 String[] tables = {
@@ -120,7 +142,8 @@ public final class HibernateSchemaValidationTest {
                     "agency_settings",
                     "reservations",
                     "reservation_equipment",
-                    "rentals"
+                    "rentals",
+                    "invoices"
                 };
 
                 for (String table : tables) {
@@ -132,11 +155,19 @@ public final class HibernateSchemaValidationTest {
                             "PASS: " + table + " accessible (rows: "
                                     + count.longValue() + ")"
                     );
+                    passed++;
                 }
             }
 
+            if (passed != 30) {
+                throw new AssertionError(
+                    "Expected 30 checks, got " + passed
+                );
+            }
+
             System.out.println(
-                    "Hibernate entity integration: 27 passed, 0 failed"
+                    "Hibernate entity integration: "
+                            + passed + " passed, 0 failed"
             );
 
         } finally {
