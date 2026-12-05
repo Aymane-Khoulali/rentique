@@ -7,6 +7,7 @@ import ma.uir.awd.entity.AgencySettings;
 import ma.uir.awd.entity.Equipment;
 import ma.uir.awd.entity.Invoice;
 import ma.uir.awd.entity.Maintenance;
+import ma.uir.awd.entity.MaintenanceCorrection;
 import ma.uir.awd.entity.Rental;
 import ma.uir.awd.entity.Reservation;
 import ma.uir.awd.entity.ReservationEquipment;
@@ -37,7 +38,8 @@ public final class HibernateSchemaValidationTest {
                     Reservation.class,
                     ReservationEquipment.class,
                     Rental.class,
-                    Invoice.class
+                    Invoice.class,
+                    MaintenanceCorrection.class
             };
 
             int passed = 0;
@@ -132,6 +134,26 @@ public final class HibernateSchemaValidationTest {
             );
             passed++;
 
+            checkRelationship(
+                    factory.getMetamodel().entity(
+                            MaintenanceCorrection.class
+                    ),
+                    "maintenance",
+                    Maintenance.class,
+                    Attribute.PersistentAttributeType.MANY_TO_ONE
+            );
+            passed++;
+
+            checkRelationship(
+                    factory.getMetamodel().entity(
+                            MaintenanceCorrection.class
+                    ),
+                    "approvedByUser",
+                    User.class,
+                    Attribute.PersistentAttributeType.MANY_TO_ONE
+            );
+            passed++;
+
             try (Session session = factory.openSession()) {
                 String[] tables = {
                     "vehicle_categories",
@@ -143,7 +165,8 @@ public final class HibernateSchemaValidationTest {
                     "reservations",
                     "reservation_equipment",
                     "rentals",
-                    "invoices"
+                    "invoices",
+                    "maintenance_corrections"
                 };
 
                 for (String table : tables) {
@@ -159,9 +182,9 @@ public final class HibernateSchemaValidationTest {
                 }
             }
 
-            if (passed != 30) {
+            if (passed != 34) {
                 throw new AssertionError(
-                    "Expected 30 checks, got " + passed
+                    "Expected 34 checks, got " + passed
                 );
             }
 
