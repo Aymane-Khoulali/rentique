@@ -6,6 +6,7 @@ import javax.persistence.metamodel.EntityType;
 import ma.uir.awd.entity.AgencySettings;
 import ma.uir.awd.entity.Equipment;
 import ma.uir.awd.entity.Maintenance;
+import ma.uir.awd.entity.Rental;
 import ma.uir.awd.entity.Reservation;
 import ma.uir.awd.entity.ReservationEquipment;
 import ma.uir.awd.entity.User;
@@ -33,14 +34,15 @@ public final class HibernateSchemaValidationTest {
                     User.class,
                     AgencySettings.class,
                     Reservation.class,
-                    ReservationEquipment.class
+                    ReservationEquipment.class,
+                    Rental.class
             };
 
             for (Class<?> entity : entities) {
                 factory.getMetamodel().entity(entity);
 
                 System.out.println(
-                        "PASS: " + entity.getSimpleName() + " registered"
+                    "PASS: " + entity.getSimpleName() + " registered"
                 );
             }
 
@@ -48,56 +50,77 @@ public final class HibernateSchemaValidationTest {
                     "PASS: Hibernate schema validation completed"
             );
 
-            checkManyToOne(
+            checkRelationship(
                     factory.getMetamodel().entity(Vehicle.class),
                     "category",
-                    VehicleCategory.class
+                    VehicleCategory.class,
+                    Attribute.PersistentAttributeType.MANY_TO_ONE
             );
 
-            checkManyToOne(
+            checkRelationship(
                     factory.getMetamodel().entity(Maintenance.class),
                     "vehicle",
-                    Vehicle.class
+                    Vehicle.class,
+                    Attribute.PersistentAttributeType.MANY_TO_ONE
             );
 
-            checkManyToOne(
+            checkRelationship(
                     factory.getMetamodel().entity(Reservation.class),
                     "customer",
-                    User.class
+                    User.class,
+                    Attribute.PersistentAttributeType.MANY_TO_ONE
             );
 
-            checkManyToOne(
+            checkRelationship(
                     factory.getMetamodel().entity(Reservation.class),
                     "vehicle",
-                    Vehicle.class
+                    Vehicle.class,
+                    Attribute.PersistentAttributeType.MANY_TO_ONE
             );
 
-            checkManyToOne(
+            checkRelationship(
                     factory.getMetamodel().entity(
                             ReservationEquipment.class
                     ),
                     "reservation",
-                    Reservation.class
+                    Reservation.class,
+                    Attribute.PersistentAttributeType.MANY_TO_ONE
             );
 
-            checkManyToOne(
+            checkRelationship(
                     factory.getMetamodel().entity(
                             ReservationEquipment.class
                     ),
                     "equipment",
-                    Equipment.class
+                    Equipment.class,
+                    Attribute.PersistentAttributeType.MANY_TO_ONE
+            );
+
+            checkRelationship(
+                    factory.getMetamodel().entity(Rental.class),
+                    "reservation",
+                    Reservation.class,
+                    Attribute.PersistentAttributeType.ONE_TO_ONE
+            );
+
+            checkRelationship(
+                    factory.getMetamodel().entity(Rental.class),
+                    "agent",
+                    User.class,
+                    Attribute.PersistentAttributeType.MANY_TO_ONE
             );
 
             try (Session session = factory.openSession()) {
                 String[] tables = {
-                        "vehicle_categories",
-                        "vehicles",
-                        "equipment",
-                        "maintenance",
-                        "users",
-                        "agency_settings",
-                        "reservations",
-                        "reservation_equipment"
+                    "vehicle_categories",
+                    "vehicles",
+                    "equipment",
+                    "maintenance",
+                    "users",
+                    "agency_settings",
+                    "reservations",
+                    "reservation_equipment",
+                    "rentals"
                 };
 
                 for (String table : tables) {
@@ -113,7 +136,7 @@ public final class HibernateSchemaValidationTest {
             }
 
             System.out.println(
-                    "Hibernate entity integration: 23 passed, 0 failed"
+                    "Hibernate entity integration: 27 passed, 0 failed"
             );
 
         } finally {
@@ -121,18 +144,17 @@ public final class HibernateSchemaValidationTest {
         }
     }
 
-    private static void checkManyToOne(
+    private static void checkRelationship(
             EntityType<?> entityType,
             String attributeName,
-            Class<?> targetClass
+            Class<?> targetClass,
+            Attribute.PersistentAttributeType expectedType
     ) {
         Attribute<?, ?> attribute =
                 entityType.getAttribute(attributeName);
 
-        if (attribute.getPersistentAttributeType()
-                != Attribute.PersistentAttributeType.MANY_TO_ONE
+        if (attribute.getPersistentAttributeType() != expectedType
                 || !attribute.getJavaType().equals(targetClass)) {
-
             throw new AssertionError(
                     entityType.getJavaType().getSimpleName()
                             + "." + attributeName
@@ -144,7 +166,7 @@ public final class HibernateSchemaValidationTest {
                 "PASS: "
                         + entityType.getJavaType().getSimpleName()
                         + "." + attributeName
-                        + " is MANY_TO_ONE"
+                        + " is " + expectedType
         );
     }
 }
