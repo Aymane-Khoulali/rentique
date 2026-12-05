@@ -7,6 +7,7 @@ import ma.uir.awd.entity.AgencySettings;
 import ma.uir.awd.entity.Equipment;
 import ma.uir.awd.entity.Maintenance;
 import ma.uir.awd.entity.Reservation;
+import ma.uir.awd.entity.ReservationEquipment;
 import ma.uir.awd.entity.User;
 import ma.uir.awd.entity.Vehicle;
 import ma.uir.awd.entity.VehicleCategory;
@@ -31,7 +32,8 @@ public final class HibernateSchemaValidationTest {
                     Maintenance.class,
                     User.class,
                     AgencySettings.class,
-                    Reservation.class
+                    Reservation.class,
+                    ReservationEquipment.class
             };
 
             for (Class<?> entity : entities) {
@@ -70,6 +72,22 @@ public final class HibernateSchemaValidationTest {
                     Vehicle.class
             );
 
+            checkManyToOne(
+                    factory.getMetamodel().entity(
+                            ReservationEquipment.class
+                    ),
+                    "reservation",
+                    Reservation.class
+            );
+
+            checkManyToOne(
+                    factory.getMetamodel().entity(
+                            ReservationEquipment.class
+                    ),
+                    "equipment",
+                    Equipment.class
+            );
+
             try (Session session = factory.openSession()) {
                 String[] tables = {
                         "vehicle_categories",
@@ -78,7 +96,8 @@ public final class HibernateSchemaValidationTest {
                         "maintenance",
                         "users",
                         "agency_settings",
-                        "reservations"
+                        "reservations",
+                        "reservation_equipment"
                 };
 
                 for (String table : tables) {
@@ -94,7 +113,7 @@ public final class HibernateSchemaValidationTest {
             }
 
             System.out.println(
-                    "Hibernate entity integration: 19 passed, 0 failed"
+                    "Hibernate entity integration: 23 passed, 0 failed"
             );
 
         } finally {
