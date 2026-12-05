@@ -8,6 +8,7 @@ import org.hibernate.cfg.Configuration;
 import ma.uir.awd.entity.AgencySettings;
 import ma.uir.awd.entity.Equipment;
 import ma.uir.awd.entity.Maintenance;
+import ma.uir.awd.entity.Reservation;
 import ma.uir.awd.entity.User;
 import ma.uir.awd.entity.Vehicle;
 import ma.uir.awd.entity.VehicleCategory;
@@ -66,6 +67,7 @@ public final class HibernateUtil {
             configuration.addAnnotatedClass(Maintenance.class);
             configuration.addAnnotatedClass(User.class);
             configuration.addAnnotatedClass(AgencySettings.class);
+            configuration.addAnnotatedClass(Reservation.class);
 
             sessionFactory = configuration.buildSessionFactory();
         }

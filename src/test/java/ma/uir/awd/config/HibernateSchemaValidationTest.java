@@ -6,6 +6,7 @@ import javax.persistence.metamodel.EntityType;
 import ma.uir.awd.entity.AgencySettings;
 import ma.uir.awd.entity.Equipment;
 import ma.uir.awd.entity.Maintenance;
+import ma.uir.awd.entity.Reservation;
 import ma.uir.awd.entity.User;
 import ma.uir.awd.entity.Vehicle;
 import ma.uir.awd.entity.VehicleCategory;
@@ -23,88 +24,61 @@ public final class HibernateSchemaValidationTest {
             SessionFactory factory =
                     HibernateUtil.getSessionFactory();
 
-            EntityType<VehicleCategory> categoryType =
-                    factory.getMetamodel().entity(VehicleCategory.class);
+            Class<?>[] entities = {
+                    VehicleCategory.class,
+                    Vehicle.class,
+                    Equipment.class,
+                    Maintenance.class,
+                    User.class,
+                    AgencySettings.class,
+                    Reservation.class
+            };
 
-            EntityType<Vehicle> vehicleType =
-                    factory.getMetamodel().entity(Vehicle.class);
+            for (Class<?> entity : entities) {
+                factory.getMetamodel().entity(entity);
 
-            EntityType<Equipment> equipmentType =
-                    factory.getMetamodel().entity(Equipment.class);
-
-            EntityType<Maintenance> maintenanceType =
-                    factory.getMetamodel().entity(Maintenance.class);
-
-            EntityType<User> userType =
-                    factory.getMetamodel().entity(User.class);
-
-            EntityType<AgencySettings> settingsType =
-                    factory.getMetamodel().entity(AgencySettings.class);
-
-            System.out.println("PASS: VehicleCategory registered");
-            System.out.println("PASS: Vehicle registered");
-            System.out.println("PASS: Equipment registered");
-            System.out.println("PASS: Maintenance registered");
-            System.out.println("PASS: User registered");
-            System.out.println("PASS: AgencySettings registered");
+                System.out.println(
+                        "PASS: " + entity.getSimpleName() + " registered"
+                );
+            }
 
             System.out.println(
                     "PASS: Hibernate schema validation completed"
             );
 
-            Attribute<? super Vehicle, ?> categoryAttribute =
-                    vehicleType.getAttribute("category");
-
-            if (categoryAttribute.getPersistentAttributeType()
-                    != Attribute.PersistentAttributeType.MANY_TO_ONE
-                    || !categoryAttribute.getJavaType()
-                    .equals(VehicleCategory.class)) {
-                throw new AssertionError(
-                        "Vehicle.category relationship is incorrect"
-                );
-            }
-
-            System.out.println(
-                    "PASS: Vehicle.category is MANY_TO_ONE"
+            checkManyToOne(
+                    factory.getMetamodel().entity(Vehicle.class),
+                    "category",
+                    VehicleCategory.class
             );
 
-            Attribute<? super Maintenance, ?> vehicleAttribute =
-                    maintenanceType.getAttribute("vehicle");
-
-            if (vehicleAttribute.getPersistentAttributeType()
-                    != Attribute.PersistentAttributeType.MANY_TO_ONE
-                    || !vehicleAttribute.getJavaType()
-                    .equals(Vehicle.class)) {
-                throw new AssertionError(
-                        "Maintenance.vehicle relationship is incorrect"
-                );
-            }
-
-            System.out.println(
-                    "PASS: Maintenance.vehicle is MANY_TO_ONE"
+            checkManyToOne(
+                    factory.getMetamodel().entity(Maintenance.class),
+                    "vehicle",
+                    Vehicle.class
             );
 
-            if (!categoryType.getJavaType()
-                    .equals(VehicleCategory.class)
-                    || !equipmentType.getJavaType()
-                    .equals(Equipment.class)
-                    || !userType.getJavaType()
-                    .equals(User.class)
-                    || !settingsType.getJavaType()
-                    .equals(AgencySettings.class)) {
-                throw new AssertionError(
-                        "Entity metadata mismatch"
-                );
-            }
+            checkManyToOne(
+                    factory.getMetamodel().entity(Reservation.class),
+                    "customer",
+                    User.class
+            );
+
+            checkManyToOne(
+                    factory.getMetamodel().entity(Reservation.class),
+                    "vehicle",
+                    Vehicle.class
+            );
 
             try (Session session = factory.openSession()) {
                 String[] tables = {
-                    "vehicle_categories",
-                    "vehicles",
-                    "equipment",
-                    "maintenance",
-                    "users",
-                    "agency_settings"
+                        "vehicle_categories",
+                        "vehicles",
+                        "equipment",
+                        "maintenance",
+                        "users",
+                        "agency_settings",
+                        "reservations"
                 };
 
                 for (String table : tables) {
@@ -120,11 +94,38 @@ public final class HibernateSchemaValidationTest {
             }
 
             System.out.println(
-                    "Hibernate entity integration: 15 passed, 0 failed"
+                    "Hibernate entity integration: 19 passed, 0 failed"
             );
 
         } finally {
             HibernateUtil.shutdown();
         }
+    }
+
+    private static void checkManyToOne(
+            EntityType<?> entityType,
+            String attributeName,
+            Class<?> targetClass
+    ) {
+        Attribute<?, ?> attribute =
+                entityType.getAttribute(attributeName);
+
+        if (attribute.getPersistentAttributeType()
+                != Attribute.PersistentAttributeType.MANY_TO_ONE
+                || !attribute.getJavaType().equals(targetClass)) {
+
+            throw new AssertionError(
+                    entityType.getJavaType().getSimpleName()
+                            + "." + attributeName
+                            + " relationship is incorrect"
+            );
+        }
+
+        System.out.println(
+                "PASS: "
+                        + entityType.getJavaType().getSimpleName()
+                        + "." + attributeName
+                        + " is MANY_TO_ONE"
+        );
     }
 }
