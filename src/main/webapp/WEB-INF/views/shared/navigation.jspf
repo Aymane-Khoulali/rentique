@@ -14,7 +14,7 @@
             <a href="${pageContext.request.contextPath}/"
                class="nav-link">Home</a>
 
-            <a href="${pageContext.request.contextPath}/catalogue-demo.jsp"
+            <a href="${pageContext.request.contextPath}/vehicles"
                class="nav-link">Our Fleet</a>
 
             <a href="#about"
@@ -48,7 +48,7 @@
 
         <a href="${pageContext.request.contextPath}/">Home</a>
 
-        <a href="${pageContext.request.contextPath}/catalogue-demo.jsp">Our Fleet</a>
+        <a href="${pageContext.request.contextPath}/vehicles">Our Fleet</a>
 
         <a href="#about">About</a>
 

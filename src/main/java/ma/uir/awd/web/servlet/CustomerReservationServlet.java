@@ -1,0 +1,141 @@
+package ma.uir.awd.web.servlet;
+
+import java.io.IOException;
+import java.time.LocalDateTime;
+import java.time.format.DateTimeParseException;
+
+import javax.servlet.ServletException;
+import javax.servlet.annotation.WebServlet;
+import javax.servlet.http.HttpServlet;
+import javax.servlet.http.HttpServletRequest;
+import javax.servlet.http.HttpServletResponse;
+
+import ma.uir.awd.metier.service.ReservationService;
+import ma.uir.awd.metier.service.impl.HibernateReservationService;
+import ma.uir.awd.web.security.WebSessionSecurity;
+
+@WebServlet("/customer/reservations")
+public final class CustomerReservationServlet extends HttpServlet {
+
+    private final ReservationService reservations =
+            new HibernateReservationService();
+
+    @Override
+    protected void doPost(
+            HttpServletRequest request,
+            HttpServletResponse response
+    ) throws ServletException, IOException {
+
+        response.setHeader("Cache-Control", "no-store");
+
+        Long customerId = WebSessionSecurity.currentUserId(request);
+
+        if (customerId == null) {
+            response.sendError(
+                    HttpServletResponse.SC_UNAUTHORIZED,
+                    "Authentication required"
+            );
+            return;
+        }
+
+        if (!WebSessionSecurity.validCsrf(request)) {
+            response.sendError(
+                    HttpServletResponse.SC_FORBIDDEN,
+                    "Invalid form token"
+            );
+            return;
+        }
+
+        Long vehicleId;
+        LocalDateTime pickupDate;
+        LocalDateTime returnDate;
+
+        try {
+            vehicleId = Long.valueOf(
+                    request.getParameter("vehicleId")
+            );
+
+            if (vehicleId <= 0) {
+                throw new IllegalArgumentException(
+                        "Invalid vehicle ID"
+                );
+            }
+
+            pickupDate = LocalDateTime.parse(
+                    request.getParameter("pickupDate")
+            );
+
+            returnDate = LocalDateTime.parse(
+                    request.getParameter("returnDate")
+            );
+
+            if (!pickupDate.isAfter(LocalDateTime.now())) {
+                throw new IllegalArgumentException(
+                        "Pickup date must be in the future"
+                );
+            }
+
+            if (!returnDate.isAfter(pickupDate)) {
+                throw new IllegalArgumentException(
+                        "Return must be after pickup"
+                );
+            }
+
+        } catch (NumberFormatException
+                 | DateTimeParseException
+                 | NullPointerException exception) {
+
+            response.sendError(
+                    HttpServletResponse.SC_BAD_REQUEST,
+                    "Invalid reservation details"
+            );
+            return;
+
+        } catch (IllegalArgumentException exception) {
+
+            response.sendError(
+                    HttpServletResponse.SC_BAD_REQUEST,
+                    "Invalid rental period"
+            );
+            return;
+        }
+
+        try {
+            Long reservationId = reservations.createReservation(
+                    customerId,
+                    vehicleId,
+                    pickupDate,
+                    returnDate
+            );
+
+            response.sendRedirect(
+                    request.getContextPath()
+                    + "/vehicle?id=" + vehicleId
+                    + "&booking=created"
+                    + "&reservationId=" + reservationId
+            );
+
+        } catch (IllegalArgumentException exception) {
+
+            response.sendRedirect(
+                    request.getContextPath()
+                    + "/vehicle?id=" + vehicleId
+                    + "&booking=invalid"
+            );
+
+        } catch (IllegalStateException exception) {
+
+            getServletContext().log(
+                    "Reservation request rejected for vehicle "
+                    + vehicleId,
+                    exception
+            );
+
+            response.sendRedirect(
+                    request.getContextPath()
+                    + "/vehicle?id=" + vehicleId
+                    + "&booking=unavailable"
+            );
+        }
+    }
+}

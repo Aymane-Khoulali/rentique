@@ -3,6 +3,7 @@ package ma.uir.awd.metier.service.impl;
 import java.time.LocalDateTime;
 
 import ma.uir.awd.config.HibernateUtil;
+import ma.uir.awd.entity.Rental;
 import ma.uir.awd.entity.Reservation;
 import ma.uir.awd.entity.User;
 import ma.uir.awd.entity.Vehicle;
@@ -45,6 +46,14 @@ public final class ReservationCreationRepository {
                 if (vehicle == null || !vehicle.isActive()) {
                     throw new IllegalStateException(
                             "Vehicle does not exist or is inactive"
+                    );
+                }
+
+                if (!vehicle.getCategory().isActive()
+                        || vehicle.getStatus()
+                                != Vehicle.Status.AVAILABLE) {
+                    throw new IllegalStateException(
+                            "Vehicle is not available for booking"
                     );
                 }
 
@@ -95,6 +104,22 @@ public final class ReservationCreationRepository {
                 if (maintenanceConflict) {
                     throw new IllegalStateException(
                             "Vehicle has conflicting maintenance"
+                    );
+                }
+
+                Long activeRentalCount = session.createQuery(
+                        "select count(r.id) from Rental r "
+                      + "where r.reservation.vehicle.id = :vehicleId "
+                      + "and r.status = :status",
+                        Long.class
+                )
+                .setParameter("vehicleId", vehicleId)
+                .setParameter("status", Rental.Status.ACTIVE)
+                .getSingleResult();
+
+                if (activeRentalCount > 0) {
+                    throw new IllegalStateException(
+                            "Vehicle currently has an active rental"
                     );
                 }
 
