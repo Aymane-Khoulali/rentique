@@ -110,7 +110,7 @@ public final class VehicleServiceImpl implements VehicleService {
         }
     }
 
-    private static Vehicle requireVehicle(Session session, Long id, LockMode lock) {
+    static Vehicle requireVehicle(Session session, Long id, LockMode lock) {
         if (id == null || id <= 0) {
             throw new IllegalArgumentException("A valid vehicle ID is required");
         }
