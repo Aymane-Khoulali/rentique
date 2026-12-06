@@ -4,6 +4,7 @@ import javax.persistence.metamodel.Attribute;
 import javax.persistence.metamodel.EntityType;
 
 import ma.uir.awd.entity.AgencySettings;
+import ma.uir.awd.entity.DemandForecast;
 import ma.uir.awd.entity.Equipment;
 import ma.uir.awd.entity.ForecastModel;
 import ma.uir.awd.entity.Invoice;
@@ -41,7 +42,8 @@ public final class HibernateSchemaValidationTest {
                     Rental.class,
                     Invoice.class,
                     MaintenanceCorrection.class,
-                    ForecastModel.class
+                    ForecastModel.class,
+                    DemandForecast.class
             };
 
             int passed = 0;
@@ -156,6 +158,26 @@ public final class HibernateSchemaValidationTest {
             );
             passed++;
 
+            checkRelationship(
+                    factory.getMetamodel().entity(
+                            DemandForecast.class
+                    ),
+                    "forecastModel",
+                    ForecastModel.class,
+                    Attribute.PersistentAttributeType.MANY_TO_ONE
+            );
+            passed++;
+
+            checkRelationship(
+                    factory.getMetamodel().entity(
+                            DemandForecast.class
+                    ),
+                    "category",
+                    VehicleCategory.class,
+                    Attribute.PersistentAttributeType.MANY_TO_ONE
+            );
+            passed++;
+
             try (Session session = factory.openSession()) {
                 String[] tables = {
                     "vehicle_categories",
@@ -169,7 +191,8 @@ public final class HibernateSchemaValidationTest {
                     "rentals",
                     "invoices",
                     "maintenance_corrections",
-                    "forecast_models"
+                    "forecast_models",
+                    "demand_forecasts"
                 };
 
                 for (String table : tables) {
@@ -185,9 +208,9 @@ public final class HibernateSchemaValidationTest {
                 }
             }
 
-            if (passed != 36) {
+            if (passed != 40) {
                 throw new AssertionError(
-                    "Expected 36 checks, got " + passed
+                    "Expected 40 checks, got " + passed
                 );
             }
 
