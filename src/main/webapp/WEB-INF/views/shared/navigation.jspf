@@ -82,6 +82,17 @@ boolean navStaff =
                 About
             </a>
 
+            <% if (navRole == User.Role.ADMIN) { %>
+                <a href="${pageContext.request.contextPath}/admin/vehicles"
+                   class="nav-link">
+                    Fleet Management
+                </a>
+                <a href="${pageContext.request.contextPath}/admin/maintenance"
+                   class="nav-link">
+                    Maintenance Management
+                </a>
+            <% } %>
+
             <% if (navStaff) { %>
 
                 <a href="${pageContext.request.contextPath}/agent/reservations"
@@ -181,7 +192,18 @@ boolean navStaff =
 
         <% } %>
 
-        <% if (navStaff) { %>
+        <% if (navRole == User.Role.ADMIN) { %>
+                <a href="${pageContext.request.contextPath}/admin/vehicles"
+                   class="nav-link">
+                    Fleet Management
+                </a>
+                <a href="${pageContext.request.contextPath}/admin/maintenance"
+                   class="nav-link">
+                    Maintenance Management
+                </a>
+            <% } %>
+
+            <% if (navStaff) { %>
 
             <a href="${pageContext.request.contextPath}/agent/reservations">
                 Staff Reservations

@@ -1,87 +1,124 @@
 <%@ page contentType="text/html; charset=UTF-8" pageEncoding="UTF-8" %>
+<%@ page import="java.util.List" %>
+<%@ page import="ma.uir.awd.entity.Vehicle" %>
+<%@ page import="ma.uir.awd.web.security.WebSessionSecurity" %>
+
+<%!
+    private String escapeHtml(Object value) {
+        if (value == null) return "";
+        return String.valueOf(value)
+                .replace("&", "&amp;")
+                .replace("<", "&lt;")
+                .replace(">", "&gt;")
+                .replace("\"", "&quot;")
+                .replace("'", "&#39;");
+    }
+%>
+
+<%
+    List<Vehicle> vehicles =
+            (List<Vehicle>) request.getAttribute("vehicles");
+
+    if (vehicles == null) {
+        vehicles = java.util.Collections.emptyList();
+    }
+
+    Object vehicleCount = request.getAttribute("vehicleCount");
+    Object availableCount = request.getAttribute("availableCount");
+    Object rentedCount = request.getAttribute("rentedCount");
+    Object maintenanceCount = request.getAttribute("maintenanceCount");
+
+    String notice = (String) request.getAttribute("vehicleNotice");
+    String error = (String) request.getAttribute("vehicleError");
+
+    String context = request.getContextPath();
+    String csrf = WebSessionSecurity.csrfToken(request);
+%>
+
 <jsp:include page="/WEB-INF/views/shared/header.jsp">
-    <jsp:param name="pageTitle" value="Fleet Management | Rentique" />
+    <jsp:param name="pageTitle" value="Vehicle Management | Rentique" />
 </jsp:include>
+
 <%@ include file="/WEB-INF/views/shared/navigation.jspf" %>
 
 <main id="main-content">
-
     <section class="section admin-fleet-section">
         <div class="container">
 
             <div class="admin-page-heading">
-
                 <div>
                     <p class="eyebrow">FLEET ADMINISTRATION</p>
-
-                    <h1 class="page-title">
-                        Vehicle Management
-                    </h1>
-
+                    <h1 class="page-title">Vehicle Management</h1>
                     <p class="text-muted">
-                        Manage vehicle information, operational
-                        statuses, and fleet organization.
+                        Manage vehicles, specifications, pricing
+                        and administrative activation.
                     </p>
                 </div>
 
                 <a class="btn btn-primary"
-                   href="${pageContext.request.contextPath}/admin-vehicle-form-demo.jsp">
+                   href="<%= escapeHtml(context) %>/admin/vehicles?view=form">
                     + Add Vehicle
                 </a>
-
             </div>
 
-            <p class="catalogue-demo-note">
-                Demonstration interface — sample fleet data.
-                Management actions are not connected to the backend.
-            </p>
+            <% if (notice != null) { %>
+                <div class="card admin-form-feedback"
+                     role="status" style="padding: 1rem; margin-bottom: 1rem;">
+                    <%= escapeHtml(notice) %>
+                </div>
+            <% } %>
+
+            <% if (error != null) { %>
+                <div class="card admin-form-feedback"
+                     role="alert" style="padding: 1rem; margin-bottom: 1rem;">
+                    <strong>Action rejected:</strong>
+                    <%= escapeHtml(error) %>
+                </div>
+            <% } %>
 
             <div class="admin-summary-grid">
 
                 <div class="card admin-summary-card">
                     <span>Total vehicles</span>
-                    <strong>4</strong>
-                    <p>Sample fleet records</p>
+                    <strong><%= escapeHtml(vehicleCount) %></strong>
+                    <p>Vehicles in the current listing</p>
                 </div>
 
                 <div class="card admin-summary-card">
-                    <span>Available status</span>
-                    <strong>2</strong>
-                    <p>Operational status only</p>
+                    <span>Available</span>
+                    <strong><%= escapeHtml(availableCount) %></strong>
+                    <p>Active, operationally available vehicles</p>
                 </div>
 
                 <div class="card admin-summary-card">
-                    <span>Rented status</span>
-                    <strong>1</strong>
-                    <p>Currently marked rented</p>
+                    <span>Rented</span>
+                    <strong><%= escapeHtml(rentedCount) %></strong>
+                    <p>Vehicles marked as rented</p>
                 </div>
 
                 <div class="card admin-summary-card">
-                    <span>Maintenance status</span>
-                    <strong>1</strong>
-                    <p>Currently marked in maintenance</p>
+                    <span>Maintenance</span>
+                    <strong><%= escapeHtml(maintenanceCount) %></strong>
+                    <p>Vehicles marked in maintenance</p>
                 </div>
 
             </div>
 
             <div class="card admin-table-card">
-
                 <div class="admin-table-heading">
                     <div>
                         <h2>Fleet Overview</h2>
                         <p class="text-muted">
-                            Current sample vehicle records
+                            Current vehicles from the Rentique database
                         </p>
                     </div>
-
                     <span class="status-badge status-neutral">
-                        Demo Data
+                        Live Fleet Data
                     </span>
                 </div>
 
                 <div class="admin-table-wrapper">
                     <table class="admin-vehicle-table">
-
                         <thead>
                             <tr>
                                 <th scope="col">Vehicle</th>
@@ -95,108 +132,113 @@
                         </thead>
 
                         <tbody>
+                            <% if (vehicles.isEmpty()) { %>
+                                <tr>
+                                    <td colspan="7">
+                                        No vehicles found.
+                                        Create your first vehicle to get started.
+                                    </td>
+                                </tr>
+                            <% } %>
 
-                            <tr>
-                                <td>
-                                    <strong>Renault Clio</strong>
-                                    <span>Petrol · Manual</span>
-                                </td>
-                                <td>12345-A-6</td>
-                                <td>Economy</td>
-                                <td>280 MAD</td>
-                                <td>
-                                    <span class="status-badge status-success">
-                                        AVAILABLE
-                                    </span>
-                                </td>
-                                <td>Yes</td>
-                                <td>
-                                    <span class="admin-demo-action">
-                                        Edit (demo)
-                                    </span>
-                                </td>
-                            </tr>
+                            <% for (Vehicle vehicle : vehicles) { %>
+                                <tr>
+                                    <td>
+                                        <strong>
+                                            <%= escapeHtml(vehicle.getBrand()) %>
+                                            <%= escapeHtml(vehicle.getModel()) %>
+                                        </strong>
+                                        <div class="text-muted">
+                                            <%= escapeHtml(vehicle.getFuelType()) %>
+                                            ·
+                                            <%= escapeHtml(vehicle.getGearbox()) %>
+                                        </div>
+                                    </td>
 
-                            <tr>
-                                <td>
-                                    <strong>Hyundai Tucson</strong>
-                                    <span>Diesel · Automatic</span>
-                                </td>
-                                <td>23456-B-6</td>
-                                <td>SUV</td>
-                                <td>650 MAD</td>
-                                <td>
-                                    <span class="status-badge status-neutral">
-                                        RENTED
-                                    </span>
-                                </td>
-                                <td>Yes</td>
-                                <td>
-                                    <span class="admin-demo-action">
-                                        Edit (demo)
-                                    </span>
-                                </td>
-                            </tr>
+                                    <td>
+                                        <%= escapeHtml(vehicle.getLicensePlate()) %>
+                                    </td>
 
-                            <tr>
-                                <td>
-                                    <strong>Mercedes-Benz E-Class</strong>
-                                    <span>Hybrid · Automatic</span>
-                                </td>
-                                <td>34567-C-6</td>
-                                <td>Luxury</td>
-                                <td>1,200 MAD</td>
-                                <td>
-                                    <span class="status-badge status-success">
-                                        AVAILABLE
-                                    </span>
-                                </td>
-                                <td>Yes</td>
-                                <td>
-                                    <span class="admin-demo-action">
-                                        Edit (demo)
-                                    </span>
-                                </td>
-                            </tr>
+                                    <td>
+                                        <%= escapeHtml(vehicle.getCategory().getName()) %>
+                                    </td>
 
-                            <tr>
-                                <td>
-                                    <strong>Renault Zoe</strong>
-                                    <span>Electric · Automatic</span>
-                                </td>
-                                <td>45678-D-6</td>
-                                <td>Economy</td>
-                                <td>480 MAD</td>
-                                <td>
-                                    <span class="status-badge status-error">
-                                        MAINTENANCE
-                                    </span>
-                                </td>
-                                <td>Yes</td>
-                                <td>
-                                    <span class="admin-demo-action">
-                                        Edit (demo)
-                                    </span>
-                                </td>
-                            </tr>
+                                    <td>
+                                        <%= escapeHtml(vehicle.getDailyRate()) %> MAD
+                                    </td>
 
+                                    <td>
+                                        <%
+                                            String statusClass =
+                                                vehicle.getStatus() == Vehicle.Status.AVAILABLE
+                                                    ? "status-success"
+                                                    : vehicle.getStatus() == Vehicle.Status.MAINTENANCE
+                                                        ? "status-error"
+                                                        : "status-neutral";
+                                        %>
+                                        <span class="status-badge <%= statusClass %>">
+                                            <%= escapeHtml(vehicle.getStatus()) %>
+                                        </span>
+                                    </td>
+
+                                    <td>
+                                        <% if (vehicle.isActive()) { %>
+                                            <span class="status-badge status-success">
+                                                Active
+                                            </span>
+                                        <% } else { %>
+                                            <span class="status-badge status-neutral">
+                                                Inactive
+                                            </span>
+                                        <% } %>
+                                    </td>
+
+                                    <td>
+                                        <a class="btn btn-outline"
+                                           href="<%= escapeHtml(context) %>/admin/vehicles?view=form&amp;id=<%= vehicle.getId() %>">
+                                            Edit
+                                        </a>
+
+                                        <form method="post"
+                                              action="<%= escapeHtml(context) %>/admin/vehicles"
+                                              style="display:inline-block; margin-top:0.5rem;">
+
+                                            <input type="hidden"
+                                                   name="_csrf"
+                                                   value="<%= escapeHtml(csrf) %>">
+
+                                            <input type="hidden"
+                                                   name="vehicleId"
+                                                   value="<%= vehicle.getId() %>">
+
+                                            <input type="hidden"
+                                                   name="action"
+                                                   value="<%= vehicle.isActive() ? "deactivate" : "reactivate" %>">
+
+                                            <button type="submit"
+                                                    class="btn btn-outline">
+                                                <%= vehicle.isActive()
+                                                        ? "Deactivate"
+                                                        : "Reactivate" %>
+                                            </button>
+                                        </form>
+                                    </td>
+                                </tr>
+                            <% } %>
                         </tbody>
-
                     </table>
                 </div>
-
             </div>
 
             <p class="admin-security-note">
-                In the final application, access to fleet management
-                will be restricted by the shared authentication and
-                authorization system. Vehicle creation and editing
-                will be available to authorized ADMIN and AGENT users.
+                Administrative activation does not change rental
+                lifecycle status. Vehicles with active rentals or
+                future confirmed bookings are protected against
+                unsafe modifications.
             </p>
 
         </div>
     </section>
-
 </main>
 
 <%@ include file="/WEB-INF/views/shared/footer.jspf" %>
