@@ -523,3 +523,76 @@ p { margin-top: 0; }
         font-size: 1.45rem;
     }
 }
+
+
+/* Rentique ADMIN navigation dropdown */
+.admin-nav-dropdown {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    flex-shrink: 0;
+}
+
+.admin-nav-dropdown > summary {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    cursor: pointer;
+    list-style: none;
+    white-space: nowrap;
+    user-select: none;
+}
+
+.admin-nav-dropdown > summary::-webkit-details-marker {
+    display: none;
+}
+
+.admin-nav-chevron {
+    font-size: 12px;
+    transition: transform 0.2s ease;
+}
+
+.admin-nav-dropdown[open] .admin-nav-chevron {
+    transform: rotate(180deg);
+}
+
+.admin-nav-dropdown-menu {
+    position: absolute;
+    top: calc(100% + 16px);
+    left: 50%;
+    transform: translateX(-50%);
+    z-index: 1000;
+    min-width: 245px;
+    padding: 8px;
+    background: #fff;
+    border: 1px solid #e8e5df;
+    border-radius: 12px;
+    box-shadow: 0 12px 32px rgba(0, 0, 0, 0.12);
+}
+
+.admin-nav-dropdown:not([open]) .admin-nav-dropdown-menu {
+    display: none;
+}
+
+.admin-nav-dropdown-menu a {
+    display: block;
+    padding: 12px 14px;
+    color: #242424;
+    text-decoration: none;
+    font-size: 14px;
+    line-height: 1.4;
+    white-space: nowrap;
+    border-radius: 7px;
+}
+
+.admin-nav-dropdown-menu a:hover,
+.admin-nav-dropdown-menu a:focus-visible {
+    background: #f4f1ea;
+    color: #171717;
+}
+
+.admin-nav-dropdown > summary:focus-visible {
+    outline: 2px solid currentColor;
+    outline-offset: 5px;
+    border-radius: 3px;
+}
