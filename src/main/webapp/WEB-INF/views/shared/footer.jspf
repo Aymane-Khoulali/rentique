@@ -22,7 +22,7 @@
                 Home
             </a>
 
-            <a href="${pageContext.request.contextPath}/catalogue-demo.jsp">
+            <a href="${pageContext.request.contextPath}/vehicles">
                 Our Fleet
             </a>
 

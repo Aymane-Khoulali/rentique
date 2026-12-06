@@ -1,31 +1,143 @@
-
 <%@ page pageEncoding="UTF-8" %>
+<%@ page import="ma.uir.awd.web.security.WebSessionSecurity" %>
+<%@ page import="ma.uir.awd.config.HibernateUtil" %>
+<%@ page import="ma.uir.awd.entity.User" %>
+<%@ page import="org.hibernate.Session" %>
 
-<a class="skip-link" href="#main-content">Skip to main content</a>
+<%
+Long navUserId = WebSessionSecurity.currentUserId(request);
+
+User.Role navRole = null;
+
+if (navUserId != null) {
+
+    Object verifiedRole =
+            request.getAttribute("authenticatedUserRole");
+
+    Object verifiedId =
+            request.getAttribute("authenticatedUserId");
+
+    if (verifiedRole instanceof User.Role
+            && navUserId.equals(verifiedId)) {
+
+        // Protected pages have already verified this user.
+        navRole = (User.Role) verifiedRole;
+
+    } else {
+
+        // Public pages do not pass through AuthorizationFilter.
+        try (Session navDbSession =
+                HibernateUtil.getSessionFactory().openSession()) {
+
+            User navUser = navDbSession.get(
+                    User.class,
+                    navUserId
+            );
+
+            if (navUser != null && navUser.isActive()) {
+                navRole = navUser.getRole();
+            }
+        }
+    }
+}
+
+boolean navSignedIn = navRole != null;
+
+boolean navCustomer =
+        navRole == User.Role.CUSTOMER;
+
+boolean navStaff =
+        navRole == User.Role.AGENT
+        || navRole == User.Role.ADMIN;
+%>
+
+<a class="skip-link" href="#main-content">
+    Skip to main content
+</a>
 
 <header class="site-header">
+
     <div class="container nav-container">
 
-        <a class="brand" href="${pageContext.request.contextPath}/">
+        <a class="brand"
+           href="${pageContext.request.contextPath}/">
             RENTIQUE<span class="brand-accent">.</span>
         </a>
 
-        <nav class="desktop-navigation" aria-label="Main navigation">
+        <nav class="desktop-navigation"
+             aria-label="Main navigation">
+
             <a href="${pageContext.request.contextPath}/"
-               class="nav-link">Home</a>
+               class="nav-link">
+                Home
+            </a>
 
-            <a href="${pageContext.request.contextPath}/catalogue-demo.jsp"
-               class="nav-link">Our Fleet</a>
+            <a href="${pageContext.request.contextPath}/vehicles"
+               class="nav-link">
+                Our Fleet
+            </a>
 
-            <a href="#about"
-               class="nav-link">About</a>
+            <a href="${pageContext.request.contextPath}/#about"
+               class="nav-link">
+                About
+            </a>
+
+            <% if (navStaff) { %>
+
+                <a href="${pageContext.request.contextPath}/agent/reservations"
+                   class="nav-link">
+                    Staff Reservations
+                </a>
+
+                <a href="${pageContext.request.contextPath}/agent/rentals"
+                   class="nav-link">
+                    Rental Operations
+                </a>
+
+                <a href="${pageContext.request.contextPath}/agent/invoices"
+                   class="nav-link">
+                    Invoices
+                </a>
+
+            <% } %>
+
         </nav>
 
         <div class="nav-actions">
-            <span class="btn btn-outline" aria-disabled="true"
-                  title="Sign in will be available after authentication integration">
-                Sign In (coming soon)
-            </span>
+
+            <% if (navCustomer) { %>
+
+                <a class="btn btn-outline"
+                   href="${pageContext.request.contextPath}/customer/reservations">
+                    My Reservations
+                </a>
+
+            <% } %>
+
+            <% if (navSignedIn) { %>
+
+                <form method="post"
+                      action="${pageContext.request.contextPath}/logout">
+
+                    <input type="hidden"
+                           name="_csrf"
+                           value="<%= WebSessionSecurity.csrfToken(request) %>">
+
+                    <button class="btn btn-outline"
+                            type="submit">
+                        Sign Out
+                    </button>
+
+                </form>
+
+            <% } else { %>
+
+                <a class="btn btn-outline"
+                   href="${pageContext.request.contextPath}/login">
+                    Sign In
+                </a>
+
+            <% } %>
 
             <button
                 class="mobile-menu-toggle"
@@ -33,10 +145,13 @@
                 aria-label="Toggle navigation menu"
                 aria-expanded="false"
                 aria-controls="mobile-navigation">
+
                 <span></span>
                 <span></span>
                 <span></span>
+
             </button>
+
         </div>
 
     </div>
@@ -46,12 +161,66 @@
          aria-label="Mobile navigation"
          hidden>
 
-        <a href="${pageContext.request.contextPath}/">Home</a>
+        <a href="${pageContext.request.contextPath}/">
+            Home
+        </a>
 
-        <a href="${pageContext.request.contextPath}/catalogue-demo.jsp">Our Fleet</a>
+        <a href="${pageContext.request.contextPath}/vehicles">
+            Our Fleet
+        </a>
 
-        <a href="#about">About</a>
+        <a href="${pageContext.request.contextPath}/#about">
+            About
+        </a>
 
-        <span aria-disabled="true">Sign In (coming soon)</span>
+        <% if (navCustomer) { %>
+
+            <a href="${pageContext.request.contextPath}/customer/reservations">
+                My Reservations
+            </a>
+
+        <% } %>
+
+        <% if (navStaff) { %>
+
+            <a href="${pageContext.request.contextPath}/agent/reservations">
+                Staff Reservations
+            </a>
+
+            <a href="${pageContext.request.contextPath}/agent/rentals">
+                Rental Operations
+            </a>
+
+            <a href="${pageContext.request.contextPath}/agent/invoices">
+                Invoices
+            </a>
+
+        <% } %>
+
+        <% if (navSignedIn) { %>
+
+            <form method="post"
+                  action="${pageContext.request.contextPath}/logout">
+
+                <input type="hidden"
+                       name="_csrf"
+                       value="<%= WebSessionSecurity.csrfToken(request) %>">
+
+                <button type="submit"
+                        class="btn btn-outline">
+                    Sign Out
+                </button>
+
+            </form>
+
+        <% } else { %>
+
+            <a href="${pageContext.request.contextPath}/login">
+                Sign In
+            </a>
+
+        <% } %>
+
     </nav>
+
 </header>

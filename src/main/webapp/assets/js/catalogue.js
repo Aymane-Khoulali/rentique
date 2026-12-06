@@ -3,7 +3,7 @@
  * Rentique — Demo Vehicle Catalogue Filtering
  *
  * Presentation-only logic for Assignment 3.
- * Uses sample vehicle cards already rendered in the JSP.
+ * Uses vehicle cards already rendered in the JSP.
  *
  * Real filtering and availability will be integrated
  * with the shared backend in a later development phase.
@@ -71,8 +71,8 @@ document.addEventListener("DOMContentLoaded", function () {
 
         countLabel.textContent =
             visibleCount + (visibleCount === 1
-                ? " sample vehicle"
-                : " sample vehicles");
+                ? " vehicle"
+                : " vehicles");
 
         emptyMessage.hidden = visibleCount !== 0;
     }

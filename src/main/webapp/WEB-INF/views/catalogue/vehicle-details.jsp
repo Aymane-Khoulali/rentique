@@ -1,8 +1,36 @@
 <%@ page contentType="text/html; charset=UTF-8" pageEncoding="UTF-8" %>
+<%@ page import="ma.uir.awd.entity.Vehicle" %>
+<%@ page import="ma.uir.awd.web.security.WebSessionSecurity" %>
+<%!
+private static String html(String value) {
+    if (value == null) return "";
+    return value.replace("&", "&amp;")
+            .replace("<", "&lt;")
+            .replace(">", "&gt;")
+            .replace("\"", "&quot;")
+            .replace("'", "&#39;");
+}
+%>
+<%
+Vehicle vehicle = (Vehicle) request.getAttribute("vehicle");
+
+if (vehicle == null) {
+    response.sendError(404, "Vehicle not found");
+    return;
+}
+
+String vehicleName = vehicle.getBrand() + " " + vehicle.getModel();
+String category = vehicle.getCategory().getName();
+
+boolean canRequestBooking =
+        vehicle.getStatus() == Vehicle.Status.AVAILABLE;
+%>
+
 <jsp:include page="/WEB-INF/views/shared/header.jsp">
-    <jsp:param name="pageTitle" value="Mercedes-Benz E-Class | Rentique" />
+    <jsp:param name="pageTitle" value="Vehicle Details | Rentique" />
     <jsp:param name="pageStylesheet" value="vehicle-details.css" />
 </jsp:include>
+
 <%@ include file="/WEB-INF/views/shared/navigation.jspf" %>
 
 <main id="main-content">
@@ -11,15 +39,15 @@
         <div class="container">
 
             <nav class="details-breadcrumb" aria-label="Breadcrumb">
-                <a href="${pageContext.request.contextPath}/">
-                    Home
-                </a>
+                <a href="<%= request.getContextPath() %>/">Home</a>
                 <span aria-hidden="true">/</span>
-                <a href="${pageContext.request.contextPath}/catalogue-demo.jsp">
+                <a href="<%= request.getContextPath() %>/vehicles">
                     Our Fleet
                 </a>
                 <span aria-hidden="true">/</span>
-                <span aria-current="page">Mercedes-Benz E-Class</span>
+                <span aria-current="page">
+                    <%= html(vehicleName) %>
+                </span>
             </nav>
 
             <div class="details-heading">
@@ -27,52 +55,66 @@
                     <p class="eyebrow">THE RENTIQUE COLLECTION</p>
 
                     <h1 class="page-title">
-                        Mercedes-Benz E-Class
+                        <%= html(vehicleName) %>
                     </h1>
 
                     <p class="text-muted">
-                        Luxury · Hybrid · Automatic
+                        <%= html(category) %> ·
+                        <%= html(vehicle.getFuelType().name()) %> ·
+                        <%= html(vehicle.getGearbox().name()) %>
                     </p>
                 </div>
 
                 <div class="details-heading-price">
-                    <strong>1,200 MAD</strong>
+                    <strong>
+                        <%= vehicle.getDailyRate().toPlainString() %> MAD
+                    </strong>
                     <span>/ day</span>
                 </div>
             </div>
 
             <div class="details-layout">
-
                 <div class="details-main">
 
                     <div class="vehicle-details-image"
                          role="img"
-                         aria-label="Illustrative Mercedes-Benz E-Class placeholder">
+                         aria-label="Vehicle category illustration">
                         <div>
                             <span class="details-image-label">
-                                RENTIQUE LUXURY COLLECTION
+                                RENTIQUE <%= html(category.toUpperCase(
+                                    java.util.Locale.ROOT)) %> COLLECTION
                             </span>
-                            <strong>MERCEDES-BENZ</strong>
-                            <span>E-CLASS</span>
+
+                            <strong>
+                                <%= html(vehicle.getBrand()) %>
+                            </strong>
+
+                            <span>
+                                <%= html(vehicle.getModel()) %>
+                            </span>
                         </div>
                     </div>
 
                     <div class="details-description">
-                        <p class="eyebrow">REFINED COMFORT</p>
+                        <p class="eyebrow">
+                            DISCOVER YOUR NEXT DRIVE
+                        </p>
 
-                        <h2>Experience effortless elegance.</h2>
+                        <h2>
+                            <%= html(vehicleName) %>
+                        </h2>
 
                         <p class="text-muted">
-                            Discover the refined comfort of the
-                            Mercedes-Benz E-Class. Designed for
-                            sophisticated journeys, this premium
-                            vehicle combines modern technology,
-                            elegant styling, and exceptional comfort.
+                            Explore this vehicle from Rentique's
+                            current fleet. Its specifications
+                            and daily rate are retrieved directly
+                            from our database.
                         </p>
 
                         <p class="catalogue-demo-note">
-                            Demonstration vehicle — specifications
-                            and pricing are sample data.
+                            Images are illustrative placeholders.
+                            Vehicle availability must be verified
+                            for your selected rental dates.
                         </p>
                     </div>
 
@@ -87,44 +129,53 @@
 
                             <div class="specification-item">
                                 <span>Category</span>
-                                <strong>Luxury</strong>
+                                <strong><%= html(category) %></strong>
                             </div>
 
                             <div class="specification-item">
                                 <span>Fuel type</span>
-                                <strong>Hybrid</strong>
+                                <strong>
+                                    <%= html(vehicle.getFuelType().name()) %>
+                                </strong>
                             </div>
 
                             <div class="specification-item">
                                 <span>Transmission</span>
-                                <strong>Automatic</strong>
+                                <strong>
+                                    <%= html(vehicle.getGearbox().name()) %>
+                                </strong>
                             </div>
 
                             <div class="specification-item">
                                 <span>Seats</span>
-                                <strong>5 passengers</strong>
+                                <strong>
+                                    <%= vehicle.getSeats() %> passengers
+                                </strong>
                             </div>
 
                             <div class="specification-item">
                                 <span>Daily rate</span>
-                                <strong>1,200 MAD</strong>
+                                <strong>
+                                    <%= vehicle.getDailyRate().toPlainString() %>
+                                    MAD
+                                </strong>
                             </div>
 
                             <div class="specification-item">
-                                <span>Availability</span>
-                                <strong>Not yet verified</strong>
+                                <span>Fleet status</span>
+                                <strong>
+                                    <%= html(vehicle.getStatus().name()) %>
+                                </strong>
                             </div>
 
                         </div>
                     </section>
-
                 </div>
 
                 <aside class="card details-booking-panel"
                        aria-labelledby="rental-dates-title">
 
                     <div class="card-body">
-
                         <p class="eyebrow">PLAN YOUR JOURNEY</p>
 
                         <h2 id="rental-dates-title">
@@ -132,11 +183,23 @@
                         </h2>
 
                         <p class="text-muted">
-                            Choose your preferred rental period.
-                            Live availability is not yet connected.
+                            Explore your preferred rental period.
+                            Select your rental dates and submit
+                            a reservation request. Confirmation is
+                            handled separately.
                         </p>
 
-                        <form id="rental-date-form">
+                        <form id="rental-date-form"
+                              method="post"
+                              action="<%= request.getContextPath() %>/customer/reservations">
+
+                            <input type="hidden"
+                                   name="_csrf"
+                                   value="<%= WebSessionSecurity.csrfToken(request) %>">
+
+                            <input type="hidden"
+                                   name="vehicleId"
+                                   value="<%= vehicle.getId() %>">
 
                             <div class="form-group">
                                 <label class="form-label"
@@ -166,7 +229,7 @@
 
                             <button class="btn btn-primary"
                                     type="submit">
-                                Validate dates (demo)
+                                Request reservation
                             </button>
                         </form>
 
@@ -180,36 +243,60 @@
                             </span>
 
                             <p>
-                                Select your rental dates.
-                                Availability will be checked
-                                through the reservation service
-                                in a future integration phase.
+                                Availability is checked when
+                                your reservation request is submitted.
                             </p>
-
                         </div>
 
-                        <button class="btn btn-gold"
-                                type="button"
-                                disabled>
-                            Booking coming soon
-                        </button>
+                        <% if (!canRequestBooking) { %>
+                        <p class="text-muted">
+                            This vehicle is not currently marked
+                            available in the fleet.
+                        </p>
+                        <% } %>
+
+                        <%
+                        String bookingResult =
+                                request.getParameter("booking");
+                        if ("created".equals(bookingResult)) {
+                        %>
+                        <div class="details-availability"
+                             role="status">
+                            <strong>Reservation request received!</strong>
+                            <p>
+                                Your reservation is pending confirmation.
+                                You can review its status when customer
+                                booking history is connected.
+                            </p>
+                        </div>
+                        <% } else if ("unavailable".equals(bookingResult)) { %>
+                        <div class="details-availability"
+                             role="alert">
+                            <strong>Reservation could not be created.</strong>
+                            <p>
+                                The vehicle may be unavailable for
+                                those dates. Please try another period.
+                            </p>
+                        </div>
+                        <% } else if ("invalid".equals(bookingResult)) { %>
+                        <div class="details-availability"
+                             role="alert">
+                            <strong>Invalid reservation request.</strong>
+                            <p>Please review the selected vehicle and dates.</p>
+                        </div>
+                        <% } %>
 
                         <p class="details-disclaimer">
-                            This demonstration does not create a
-                            reservation or verify real vehicle availability.
+                            Submitting this form creates a pending
+                            reservation request, not a confirmed rental.
                         </p>
-
                     </div>
                 </aside>
-
             </div>
-
         </div>
     </section>
-
 </main>
 
-<script src="${pageContext.request.contextPath}/assets/js/vehicle-details.js"
-        defer></script>
+
 
 <%@ include file="/WEB-INF/views/shared/footer.jspf" %>
