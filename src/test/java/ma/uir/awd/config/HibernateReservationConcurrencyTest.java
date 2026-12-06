@@ -78,8 +78,11 @@ public final class HibernateReservationConcurrencyTest {
         Long categoryId = null;
         Long vehicleId = null;
         Long customerId = null;
+        Long otherCustomerId = null;
+        Long otherReservationId = null;
         Long firstId = null;
         Long secondId = null;
+        Long duplicateId = null;
 
         ExecutorService executor =
                 Executors.newFixedThreadPool(2);
@@ -122,11 +125,21 @@ public final class HibernateReservationConcurrencyTest {
                     );
 
                     session.persist(customer);
+
+                    User otherCustomer = new User(
+                            "Second Concurrency Test Customer",
+                            "race-other-" + suffix + "@example.invalid",
+                            "TEST_ONLY_NOT_A_REAL_PASSWORD_HASH",
+                            User.Role.CUSTOMER,
+                            LocalDateTime.now()
+                    );
+                    session.persist(otherCustomer);
                     session.flush();
 
                     categoryId = category.getId();
                     vehicleId = vehicle.getId();
                     customerId = customer.getId();
+                    otherCustomerId = otherCustomer.getId();
 
                     tx.commit();
 
@@ -150,6 +163,113 @@ public final class HibernateReservationConcurrencyTest {
 
             HibernateReservationService service =
                     new HibernateReservationService();
+
+            // Simulate two identical bookings arriving simultaneously.
+            final Long concurrentCustomerId = customerId;
+            final Long concurrentVehicleId = vehicleId;
+            final LocalDateTime duplicatePickup =
+                    LocalDateTime.of(2027, 6, 10, 10, 0);
+            final LocalDateTime duplicateReturn =
+                    LocalDateTime.of(2027, 6, 15, 10, 0);
+
+            CountDownLatch duplicateReady = new CountDownLatch(2);
+            CountDownLatch duplicateStart = new CountDownLatch(1);
+
+            java.util.concurrent.Callable<Long> duplicateBooking = () -> {
+                duplicateReady.countDown();
+
+                if (!duplicateStart.await(10, TimeUnit.SECONDS)) {
+                    throw new IllegalStateException(
+                            "Duplicate booking start timed out");
+                }
+
+                return service.createReservation(
+                        concurrentCustomerId,
+                        concurrentVehicleId,
+                        duplicatePickup,
+                        duplicateReturn);
+            };
+
+            Future<Long> duplicateA = executor.submit(duplicateBooking);
+            Future<Long> duplicateB = executor.submit(duplicateBooking);
+
+            require(duplicateReady.await(10, TimeUnit.SECONDS),
+                    "Duplicate booking workers not ready");
+
+            duplicateStart.countDown();
+
+            Long duplicateResultA = duplicateA.get(30, TimeUnit.SECONDS);
+            Long duplicateResultB = duplicateB.get(30, TimeUnit.SECONDS);
+
+            duplicateId = duplicateResultA;
+
+            require(duplicateResultA != null
+                    && duplicateResultA.equals(duplicateResultB),
+                    "Concurrent duplicate requests returned different IDs");
+
+            passed++;
+            System.out.println(
+                    "PASS: Concurrent duplicate requests share one ID");
+
+            try (Session session = factory.openSession()) {
+                Long duplicateCount = session.createQuery(
+                        "select count(r.id) from Reservation r "
+                        + "where r.customer.id = :customerId "
+                        + "and r.vehicle.id = :vehicleId "
+                        + "and r.pickupDate = :pickup "
+                        + "and r.plannedReturnDate = :plannedReturn",
+                        Long.class)
+                        .setParameter("customerId", concurrentCustomerId)
+                        .setParameter("vehicleId", concurrentVehicleId)
+                        .setParameter("pickup", duplicatePickup)
+                        .setParameter("plannedReturn", duplicateReturn)
+                        .getSingleResult();
+
+                require(duplicateCount == 1L,
+                        "Concurrent submissions created duplicate rows");
+            }
+
+            passed++;
+            System.out.println(
+                    "PASS: Concurrent duplicate creates only one database row");
+
+            // Different customers may request identical dates.
+            otherReservationId = service.createReservation(
+                    otherCustomerId,
+                    vehicleId,
+                    duplicatePickup,
+                    duplicateReturn
+            );
+
+            require(otherReservationId != null
+                    && !otherReservationId.equals(duplicateId),
+                    "Different customers shared one reservation ID");
+
+            passed++;
+            System.out.println(
+                    "PASS: Different customers receive independent bookings");
+
+            try (Session session = factory.openSession()) {
+                Long count = session.createQuery(
+                        "select count(r.id) from Reservation r "
+                        + "where r.vehicle.id = :vehicleId "
+                        + "and r.pickupDate = :pickup "
+                        + "and r.plannedReturnDate = :returnDate "
+                        + "and r.status = :status",
+                        Long.class)
+                        .setParameter("vehicleId", vehicleId)
+                        .setParameter("pickup", duplicatePickup)
+                        .setParameter("returnDate", duplicateReturn)
+                        .setParameter("status", Reservation.Status.PENDING)
+                        .getSingleResult();
+
+                require(count == 2L,
+                        "Expected two independent pending reservations");
+            }
+
+            passed++;
+            System.out.println(
+                    "PASS: Both customers have separate PENDING bookings");
 
             firstId = service.createReservation(
                     customerId,
@@ -256,7 +376,7 @@ public final class HibernateReservationConcurrencyTest {
                 );
             }
 
-            require(passed == 4,
+            require(passed == 8,
                     "Expected four checks");
 
         } finally {
@@ -270,8 +390,11 @@ public final class HibernateReservationConcurrencyTest {
                         try {
                             delete(session, "reservations", firstId);
                             delete(session, "reservations", secondId);
+                        delete(session, "reservations", duplicateId);
+                        delete(session, "reservations", otherReservationId);
                             delete(session, "vehicles", vehicleId);
                             delete(session, "users", customerId);
+                        delete(session, "users", otherCustomerId);
                             delete(
                                     session,
                                     "vehicle_categories",
