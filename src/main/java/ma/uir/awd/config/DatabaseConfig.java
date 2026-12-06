@@ -16,6 +16,17 @@ public final class DatabaseConfig {
 
         Path envFile = Path.of(".env");
 
+        // Tomcat may run outside the project directory.
+        // Use a private user-level config file as a fallback.
+        if (!Files.isRegularFile(envFile)) {
+            envFile = Path.of(
+                    System.getProperty("user.home"),
+                    ".config",
+                    "rentique",
+                    ".env"
+            );
+        }
+
         if (Files.isRegularFile(envFile)) {
             try {
                 for (String line : Files.readAllLines(envFile)) {
