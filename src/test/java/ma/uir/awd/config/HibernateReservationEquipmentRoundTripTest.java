@@ -6,6 +6,7 @@ import java.time.LocalDateTime;
 import java.util.UUID;
 
 import ma.uir.awd.entity.Equipment;
+import ma.uir.awd.metier.service.impl.EquipmentServiceImpl;
 import ma.uir.awd.entity.Reservation;
 import ma.uir.awd.entity.ReservationEquipment;
 import ma.uir.awd.entity.User;
@@ -27,6 +28,7 @@ public final class HibernateReservationEquipmentRoundTripTest {
                     HibernateUtil.getSessionFactory();
 
             verifyRoundTrip(factory);
+            verifyCatalogueChangesPreserveAgreement(factory);
 
             verifyConstraint(factory, "DUPLICATE", 1062);
             verifyConstraint(factory, "ZERO_QUANTITY", 3819);
@@ -34,7 +36,7 @@ public final class HibernateReservationEquipmentRoundTripTest {
 
             System.out.println(
                     "Hibernate ReservationEquipment integration: "
-                            + "9 passed, 0 failed"
+                            + "10 passed, 0 failed"
             );
 
         } finally {
@@ -237,6 +239,45 @@ public final class HibernateReservationEquipmentRoundTripTest {
         System.out.println(
                 "PASS: Association rollback verified"
         );
+    }
+
+    private static void verifyCatalogueChangesPreserveAgreement(SessionFactory factory) {
+        Fixture fixture;
+        Long associationId;
+        BigDecimal agreedPrice = new BigDecimal("39.75");
+        try (Session session = factory.openSession()) {
+            Transaction transaction = session.beginTransaction();
+            fixture = createFixture(session);
+            associationId = (Long) session.save(
+                    new ReservationEquipment(fixture.reservation, fixture.equipment, 2, agreedPrice));
+            transaction.commit();
+        }
+
+        try {
+            var service = new EquipmentServiceImpl();
+            service.updateEquipment(fixture.equipmentId, fixture.equipment.getName(),
+                    new BigDecimal("50.00"), "PHYSICAL");
+            service.deactivateEquipment(fixture.equipmentId);
+            try (Session session = factory.openSession()) {
+                ReservationEquipment loaded = session.get(ReservationEquipment.class, associationId);
+                if (loaded == null || loaded.getAgreedDailyPrice().compareTo(agreedPrice) != 0
+                        || loaded.getQuantity() != 2 || loaded.getEquipment().isActive()
+                        || !fixture.equipmentId.equals(loaded.getEquipment().getId())) {
+                    throw new AssertionError("Catalogue changes altered the historical agreement");
+                }
+            }
+        } finally {
+            try (Session session = factory.openSession()) {
+                Transaction transaction = session.beginTransaction();
+                session.delete(session.load(ReservationEquipment.class, associationId));
+                session.delete(session.load(Reservation.class, fixture.reservationId));
+                session.delete(session.load(Equipment.class, fixture.equipmentId));
+                session.delete(session.load(Vehicle.class, fixture.vehicleId));
+                session.delete(session.load(VehicleCategory.class, fixture.categoryId));
+                session.delete(session.load(User.class, fixture.customerId));
+                transaction.commit();
+            }
+        }
     }
 
     private static void verifyConstraint(
