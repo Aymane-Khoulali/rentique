@@ -1,6 +1,13 @@
 package ma.uir.awd.web.servlet;
 
 import java.io.IOException;
+import java.util.List;
+
+import org.hibernate.Session;
+
+import ma.uir.awd.config.HibernateUtil;
+import ma.uir.awd.entity.Reservation;
+
 import java.time.LocalDateTime;
 import java.time.format.DateTimeParseException;
 
@@ -19,6 +26,47 @@ public final class CustomerReservationServlet extends HttpServlet {
 
     private final ReservationService reservations =
             new HibernateReservationService();
+
+    @Override
+    protected void doGet(
+            HttpServletRequest request,
+            HttpServletResponse response
+    ) throws ServletException, IOException {
+
+        response.setHeader("Cache-Control", "no-store");
+
+        Long customerId = WebSessionSecurity.currentUserId(request);
+
+        if (customerId == null) {
+            response.sendRedirect(
+                    request.getContextPath() + "/login"
+            );
+            return;
+        }
+
+        List<Reservation> history;
+
+        try (Session session =
+                HibernateUtil.getSessionFactory().openSession()) {
+
+            history = session.createQuery(
+                    "SELECT r FROM Reservation r "
+                  + "JOIN FETCH r.vehicle v "
+                  + "WHERE r.customer.id = :customerId "
+                  + "ORDER BY r.createdAt DESC, r.id DESC",
+                    Reservation.class
+            )
+            .setParameter("customerId", customerId)
+            .setMaxResults(100)
+            .getResultList();
+        }
+
+        request.setAttribute("reservations", history);
+
+        request.getRequestDispatcher(
+                "/WEB-INF/views/customer/reservations.jsp"
+        ).forward(request, response);
+    }
 
     @Override
     protected void doPost(
