@@ -230,3 +230,32 @@ before writing persistence-connected implementations.
 
 The next milestone is integration of the fleet business layer
 with shared Hibernate persistence and transactional services.
+
+## 12. Milestone 2 implementation and integration
+
+The Hibernate equipment service updates catalogue rows in place and deactivates
+them without deleting them. Reservation equipment retains its agreed price and
+quantity. Reservation creation must validate the equipment's active state and
+capture the current price within its own transaction.
+
+The maintenance service checks committed confirmed reservations, active rentals
+and planned maintenance for half-open overlaps while holding the vehicle write
+lock. Active rental checks use actual pickup and planned return. The checks cover
+maintenance-side writes on this branch. Reservation confirmation and rental
+pickup must take the same vehicle write lock before reading availability or
+writing a commitment. Their final availability check must include planned
+maintenance and use a fresh read after acquiring the lock. Booking and pickup
+writers should read maintenance without taking maintenance row locks while they
+hold the vehicle lock, since lifecycle edits lock the maintenance row first.
+Verify the shared protocol with concurrent confirmation and pickup tests when
+integrating Aymane's branch.
+
+Keep both services behind authenticated server-side entry points. Equipment
+writes require ADMIN. Maintenance scheduling and lifecycle changes require ADMIN
+or AGENT. Completed corrections require an authenticated ADMIN whose identity
+the caller supplies from the session. The correction transaction verifies that
+the approver exists, is active and holds the ADMIN role. The approver ID must
+come from the authenticated session. Supported correction fields are
+`startDate`, `endDate`, `type`, `cost`, `mileage` and `notes`.
+Date corrections use ISO local date-time strings interpreted as UTC. The
+record update and its audit entry commit together.
