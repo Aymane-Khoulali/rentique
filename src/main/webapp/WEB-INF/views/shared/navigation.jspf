@@ -83,14 +83,31 @@ boolean navStaff =
             </a>
 
             <% if (navRole == User.Role.ADMIN) { %>
-                <a href="${pageContext.request.contextPath}/admin/vehicles"
-                   class="nav-link">
-                    Fleet Management
-                </a>
-                <a href="${pageContext.request.contextPath}/admin/maintenance"
-                   class="nav-link">
-                    Maintenance Management
-                </a>
+                <details class="admin-nav-dropdown">
+                    <summary class="nav-link">
+                        Administration
+                        <span class="admin-nav-chevron"
+                              aria-hidden="true">▾</span>
+                    </summary>
+
+                    <div class="admin-nav-dropdown-menu">
+                        <a href="${pageContext.request.contextPath}/admin/vehicles">
+                            Vehicle Management
+                        </a>
+
+                        <a href="${pageContext.request.contextPath}/admin/maintenance">
+                            Maintenance Management
+                        </a>
+
+                        <a href="${pageContext.request.contextPath}/admin/categories">
+                            Category Management
+                        </a>
+
+                        <a href="${pageContext.request.contextPath}/admin/equipment">
+                            Equipment Management
+                        </a>
+                    </div>
+                </details>
             <% } %>
 
             <% if (navStaff) { %>
@@ -200,6 +217,14 @@ boolean navStaff =
                 <a href="${pageContext.request.contextPath}/admin/maintenance"
                    class="nav-link">
                     Maintenance Management
+                </a>
+                <a href="${pageContext.request.contextPath}/admin/categories"
+                   class="nav-link">
+                    Category Management
+                </a>
+                <a href="${pageContext.request.contextPath}/admin/equipment"
+                   class="nav-link">
+                    Equipment Management
                 </a>
             <% } %>
 
