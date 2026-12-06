@@ -67,6 +67,35 @@ public final class ReservationCreationRepository {
                     );
                 }
 
+                // Idempotent booking creation:
+                // an identical pending request from the same customer
+                // must reuse its existing reservation instead of creating
+                // another record.
+                java.util.List<Long> existingReservations =
+                        session.createQuery(
+                                "select r.id from Reservation r "
+                              + "where r.customer.id = :customerId "
+                              + "and r.vehicle.id = :vehicleId "
+                              + "and r.pickupDate = :pickupDate "
+                              + "and r.plannedReturnDate = :returnDate "
+                              + "and r.status = :status "
+                              + "order by r.id desc",
+                                Long.class
+                        )
+                        .setParameter("customerId", customerId)
+                        .setParameter("vehicleId", vehicleId)
+                        .setParameter("pickupDate", pickupDate)
+                        .setParameter("returnDate", plannedReturnDate)
+                        .setParameter("status", Reservation.Status.PENDING)
+                        .setMaxResults(1)
+                        .getResultList();
+
+                if (!existingReservations.isEmpty()) {
+                    Long existingId = existingReservations.get(0);
+                    transaction.commit();
+                    return existingId;
+                }
+
                 boolean reservationConflict =
                         ReservationAvailability.hasConfirmedConflict(
                                 session,

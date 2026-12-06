@@ -123,6 +123,40 @@ public final class HibernateReservationCreationServiceTest {
             System.out.println("PASS: Reservation created");
             passed++;
 
+            // Repeating the exact same booking must be idempotent.
+            Long repeatedId = repository.create(
+                    customerId, vehicleId, pickup, plannedReturn);
+
+            require(reservationId.equals(repeatedId),
+                    "Duplicate booking produced a different ID");
+
+            System.out.println(
+                    "PASS: Identical booking reuses existing reservation");
+            passed++;
+
+            // Check the database, not only the returned identifier.
+            try (Session session = factory.openSession()) {
+                Long matchingCount = session.createQuery(
+                        "select count(r.id) from Reservation r "
+                      + "where r.customer.id = :customerId "
+                      + "and r.vehicle.id = :vehicleId "
+                      + "and r.pickupDate = :pickup "
+                      + "and r.plannedReturnDate = :plannedReturn",
+                        Long.class)
+                        .setParameter("customerId", customerId)
+                        .setParameter("vehicleId", vehicleId)
+                        .setParameter("pickup", pickup)
+                        .setParameter("plannedReturn", plannedReturn)
+                        .getSingleResult();
+
+                require(matchingCount == 1L,
+                        "Duplicate booking created multiple database rows");
+            }
+
+            System.out.println(
+                    "PASS: Only one matching reservation stored");
+            passed++;
+
             try (Session session = factory.openSession()) {
                 Reservation reservation = session.get(
                         Reservation.class,
@@ -214,8 +248,8 @@ public final class HibernateReservationCreationServiceTest {
                 passed++;
             }
 
-            require(passed == 9,
-                    "Expected 9 checks, got " + passed);
+            require(passed == 11,
+                    "Expected 11 checks, got " + passed);
 
         } finally {
             // Remove only records created by this test.
