@@ -43,8 +43,8 @@ TEST_COUNT=${#TEST_CLASSES[@]}
 
 echo "Discovered $TEST_COUNT executable test classes"
 
-if [ "$TEST_COUNT" -ne 30 ]; then
-    echo "FAIL: Expected 30 executable tests, found $TEST_COUNT"
+if [ "$TEST_COUNT" -ne 31 ]; then
+    echo "FAIL: Expected 31 executable tests, found $TEST_COUNT"
     exit 1
 fi
 
