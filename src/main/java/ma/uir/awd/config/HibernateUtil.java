@@ -7,6 +7,7 @@ import org.hibernate.cfg.Configuration;
 
 import ma.uir.awd.entity.AgencySettings;
 import ma.uir.awd.entity.Equipment;
+import ma.uir.awd.entity.ForecastModel;
 import ma.uir.awd.entity.Invoice;
 import ma.uir.awd.entity.Maintenance;
 import ma.uir.awd.entity.MaintenanceCorrection;
@@ -76,6 +77,7 @@ public final class HibernateUtil {
             configuration.addAnnotatedClass(Rental.class);
             configuration.addAnnotatedClass(Invoice.class);
             configuration.addAnnotatedClass(MaintenanceCorrection.class);
+            configuration.addAnnotatedClass(ForecastModel.class);
 
             sessionFactory = configuration.buildSessionFactory();
         }

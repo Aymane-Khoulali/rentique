@@ -5,6 +5,7 @@ import javax.persistence.metamodel.EntityType;
 
 import ma.uir.awd.entity.AgencySettings;
 import ma.uir.awd.entity.Equipment;
+import ma.uir.awd.entity.ForecastModel;
 import ma.uir.awd.entity.Invoice;
 import ma.uir.awd.entity.Maintenance;
 import ma.uir.awd.entity.MaintenanceCorrection;
@@ -39,7 +40,8 @@ public final class HibernateSchemaValidationTest {
                     ReservationEquipment.class,
                     Rental.class,
                     Invoice.class,
-                    MaintenanceCorrection.class
+                    MaintenanceCorrection.class,
+                    ForecastModel.class
             };
 
             int passed = 0;
@@ -166,7 +168,8 @@ public final class HibernateSchemaValidationTest {
                     "reservation_equipment",
                     "rentals",
                     "invoices",
-                    "maintenance_corrections"
+                    "maintenance_corrections",
+                    "forecast_models"
                 };
 
                 for (String table : tables) {
@@ -182,9 +185,9 @@ public final class HibernateSchemaValidationTest {
                 }
             }
 
-            if (passed != 34) {
+            if (passed != 36) {
                 throw new AssertionError(
-                    "Expected 34 checks, got " + passed
+                    "Expected 36 checks, got " + passed
                 );
             }
 
