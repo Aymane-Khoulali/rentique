@@ -1,5 +1,7 @@
 package ma.uir.awd.dao;
 
+import java.sql.Date;
+import java.sql.Timestamp;
 import java.time.DayOfWeek;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
@@ -9,8 +11,6 @@ import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.Set;
-import java.util.TreeSet;
 
 import org.hibernate.Session;
 
@@ -32,47 +32,72 @@ public final class WeeklyRentalDemandDao {
             LocalDate lastCompleteWeekStart
     ) {}
 
-    private record Category(
-            Long id,
-            String name
-    ) {}
-
     private record CategoryWeek(
             Long categoryId,
             LocalDate weekStart
     ) {}
 
+    private record CategoryHistory(
+            Long id,
+            String name,
+            LocalDate firstWeek
+    ) {}
+
     private WeeklyRentalDemandDao() {
     }
 
-    public static DemandHistory extract(
-            LocalDate asOfDate
-    ) {
+    public static DemandHistory extract(LocalDate asOfDate) {
+
         if (asOfDate == null) {
             throw new IllegalArgumentException(
                     "An as-of date is required"
             );
         }
 
-        LocalDate currentWeekStart = asOfDate.with(
+        LocalDate currentWeek = asOfDate.with(
                 TemporalAdjusters.previousOrSame(
                         DayOfWeek.MONDAY
                 )
         );
 
         LocalDate lastCompleteWeek =
-                currentWeekStart.minusWeeks(1);
+                currentWeek.minusWeeks(1);
 
         LocalDateTime cutoff =
-                currentWeekStart.atStartOfDay();
+                currentWeek.atStartOfDay();
+
+        String sql = """
+                SELECT
+                    vc.id AS category_id,
+                    vc.name AS category_name,
+                    DATE_SUB(
+                        DATE(r.actual_pickup_at),
+                        INTERVAL WEEKDAY(r.actual_pickup_at) DAY
+                    ) AS week_start,
+                    COUNT(*) AS rental_starts,
+                    MIN(r.actual_pickup_at) AS first_pickup
+                FROM rentals r
+                JOIN reservations res
+                    ON res.id = r.reservation_id
+                JOIN vehicles v
+                    ON v.id = res.vehicle_id
+                JOIN vehicle_categories vc
+                    ON vc.id = v.category_id
+                WHERE r.actual_pickup_at < :cutoff
+                GROUP BY
+                    vc.id,
+                    vc.name,
+                    week_start
+                ORDER BY
+                    vc.id,
+                    week_start
+                """;
 
         Map<CategoryWeek, Long> counts =
                 new HashMap<>();
 
-        Set<Category> categories =
-                new TreeSet<>(
-                        Comparator.comparing(Category::id)
-                );
+        Map<Long, CategoryHistory> categories =
+                new HashMap<>();
 
         LocalDate firstRentalDate = null;
         long totalRentals = 0;
@@ -81,44 +106,55 @@ public final class WeeklyRentalDemandDao {
                      HibernateUtil.getSessionFactory()
                              .openSession()) {
 
-            // Actual pickups, not reservation requests.
-            // No future or incomplete-week observations.
-            List<Object[]> rentals =
-                    session.createQuery(
-                            "select r.actualPickupAt, "
-                            + "r.reservation.vehicle.category.id, "
-                            + "r.reservation.vehicle.category.name "
-                            + "from Rental r "
-                            + "where r.actualPickupAt < :cutoff",
-                            Object[].class
-                    )
-                    .setParameter("cutoff", cutoff)
-                    .list();
+            @SuppressWarnings("unchecked")
+            List<Object[]> rows =
+                    session.createNativeQuery(sql)
+                            .setParameter("cutoff", cutoff)
+                            .getResultList();
 
-            for (Object[] row : rentals) {
+            for (Object[] row : rows) {
+
+                Long categoryId =
+                        ((Number) row[0]).longValue();
+
+                String categoryName =
+                        (String) row[1];
+
+                LocalDate weekStart =
+                        ((Date) row[2]).toLocalDate();
+
+                long rentalStarts =
+                        ((Number) row[3]).longValue();
+
                 LocalDate pickupDate =
-                        ((LocalDateTime) row[0]).toLocalDate();
+                        ((Timestamp) row[4])
+                                .toLocalDateTime()
+                                .toLocalDate();
 
-                Long categoryId = (Long) row[1];
-                String categoryName = (String) row[2];
-
-                LocalDate weekStart = pickupDate.with(
-                        TemporalAdjusters.previousOrSame(
-                                DayOfWeek.MONDAY
-                        )
+                counts.put(
+                        new CategoryWeek(
+                                categoryId, weekStart
+                        ),
+                        rentalStarts
                 );
 
-                categories.add(
-                        new Category(categoryId, categoryName)
+                categories.compute(
+                        categoryId,
+                        (id, previous) -> {
+                            if (previous == null
+                                    || weekStart.isBefore(
+                                            previous.firstWeek())) {
+                                return new CategoryHistory(
+                                        id,
+                                        categoryName,
+                                        weekStart
+                                );
+                            }
+                            return previous;
+                        }
                 );
 
-                counts.merge(
-                        new CategoryWeek(categoryId, weekStart),
-                        1L,
-                        Long::sum
-                );
-
-                totalRentals++;
+                totalRentals += rentalStarts;
 
                 if (firstRentalDate == null
                         || pickupDate.isBefore(firstRentalDate)) {
@@ -136,22 +172,27 @@ public final class WeeklyRentalDemandDao {
             );
         }
 
-        LocalDate firstWeek = firstRentalDate.with(
-                TemporalAdjusters.previousOrSame(
-                        DayOfWeek.MONDAY
-                )
+        List<CategoryHistory> sortedCategories =
+                new ArrayList<>(categories.values());
+
+        sortedCategories.sort(
+                Comparator.comparing(CategoryHistory::id)
         );
 
         List<WeeklyDemand> observations =
                 new ArrayList<>();
 
-        for (Category category : categories) {
-            for (LocalDate week = firstWeek;
+        for (CategoryHistory category : sortedCategories) {
+
+            for (LocalDate week = category.firstWeek();
                  !week.isAfter(lastCompleteWeek);
                  week = week.plusWeeks(1)) {
 
                 long count = counts.getOrDefault(
-                        new CategoryWeek(category.id(), week),
+                        new CategoryWeek(
+                                category.id(),
+                                week
+                        ),
                         0L
                 );
 
