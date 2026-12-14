@@ -1,6 +1,10 @@
 
 # Rentique — Fleet UI Foundation Integration Notes
 
+> Historical UI review. The temporary JSP entry points described below were
+> removed from the deployable application. Use `/vehicles` for the public
+> catalogue and `/admin/vehicles` for authenticated fleet administration.
+
 ## 1. Overview
 
 This document describes the frontend foundation implemented
