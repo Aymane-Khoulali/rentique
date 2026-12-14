@@ -3,6 +3,8 @@
 <%@ page import="ma.uir.awd.web.servlet.AdminForecastingServlet.DemoForecast" %>
 <%@ page import="ma.uir.awd.dao.PublishedDemandForecastDao.ModelSummary" %>
 <%@ page import="ma.uir.awd.dao.PublishedDemandForecastDao.Published" %>
+<%@ page import="ma.uir.awd.metier.service.ForecastRetraining.Status" %>
+<%@ page import="ma.uir.awd.metier.service.ForecastRetraining.State" %>
 <%@ include file="../admin-values.jspf" %>
 <jsp:include page="/WEB-INF/views/shared/header.jsp">
     <jsp:param name="pageTitle" value="Demand Forecasting | Rentique" />
@@ -32,6 +34,36 @@
                        The first observed week is excluded from eligibility.</p>
                     <% if ("ELIGIBLE".equals(request.getAttribute("historyStatus"))) { %>
                         <p>Production forecasts are pending training and validation.</p>
+                    <% } %>
+                <% } %>
+            </section>
+
+            <section class="card card-body" aria-labelledby="retraining-heading">
+                <h2 id="retraining-heading">Retraining</h2>
+                <% Status retraining = (Status) request.getAttribute("retrainingStatus");
+                   if (retraining == null) { %>
+                    <p>Browser retraining is disabled on this deployment. Run the forecasting job from the CLI.</p>
+                <% } else { %>
+                    <p role="status">
+                        <% switch (retraining.state()) {
+                            case IDLE: %> No retraining requested since the application started. <% break;
+                            case RUNNING: %> Retraining in progress. Reload this page for the outcome. <% break;
+                            case INSUFFICIENT_DATA: %> Retraining skipped. No category has sufficient rental history. <% break;
+                            case READY: %> Evaluated <%= retraining.evaluated() %> categories.
+                                           Published <%= retraining.published() %> model versions. <% break;
+                            case FAILED: %> Retraining failed. Check the application logs. <% break;
+                        } %>
+                        <% if (retraining.updatedAt() != null) { %>
+                            <time datetime="<%= retraining.updatedAt() %>"><%= retraining.updatedAt().truncatedTo(
+                                    java.time.temporal.ChronoUnit.SECONDS) %></time>
+                        <% } %>
+                    </p>
+                    <% if (retraining.state() != State.RUNNING) { %>
+                        <form method="post" action="${pageContext.request.contextPath}/admin/forecasting/retrain">
+                            <input type="hidden" name="_csrf"
+                                   value="<%= html((String) request.getAttribute("forecastCsrfToken")) %>">
+                            <button class="btn btn-primary" type="submit">Run retraining</button>
+                        </form>
                     <% } %>
                 <% } %>
             </section>

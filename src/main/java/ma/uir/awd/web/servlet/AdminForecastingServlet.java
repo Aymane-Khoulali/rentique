@@ -7,6 +7,8 @@ import java.io.InputStreamReader;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
@@ -25,12 +27,17 @@ import ma.uir.awd.dao.PublishedDemandForecastDao;
 import ma.uir.awd.dao.PublishedDemandForecastDao.Published;
 import ma.uir.awd.dao.WeeklyRentalDemandDao;
 import ma.uir.awd.dao.WeeklyRentalDemandDao.DemandHistory;
+import ma.uir.awd.metier.service.ForecastRetraining;
 import ma.uir.awd.model.ForecastEligibility;
 import ma.uir.awd.model.ForecastEligibility.CategoryResult;
+import ma.uir.awd.model.RealDemandForecastJob;
+import ma.uir.awd.web.security.WebSessionSecurity;
 
-@WebServlet("/admin/forecasting")
+@WebServlet({"/admin/forecasting", "/admin/forecasting/retrain"})
 public final class AdminForecastingServlet extends HttpServlet {
 
+    private static final String DASHBOARD = "/admin/forecasting";
+    private static final String RETRAIN = DASHBOARD + "/retrain";
     private static final String DEMO_SNAPSHOT = "/forecasting/synthetic-demo.csv";
     private static final String DEMO_HEADER =
             "category,week_start,baseline_prediction,ridge_prediction,data_source";
@@ -39,6 +46,7 @@ public final class AdminForecastingServlet extends HttpServlet {
                                BigDecimal seasonalNaive, BigDecimal ridge) {}
 
     private List<DemoForecast> demoForecasts;
+    private ForecastRetraining retraining;
 
     @Override
     public void init() throws ServletException {
@@ -47,13 +55,56 @@ public final class AdminForecastingServlet extends HttpServlet {
         } catch (IOException | IllegalArgumentException exception) {
             throw new ServletException("Unable to load the synthetic forecast snapshot", exception);
         }
+
+        Path python = configuredFile("RENTIQUE_FORECAST_PYTHON");
+        Path evaluator = configuredFile("RENTIQUE_FORECAST_EVALUATOR");
+        if (python != null && evaluator != null && Files.isExecutable(python) && Files.isReadable(evaluator)) {
+            retraining = new ForecastRetraining(() -> RealDemandForecastJob.run(python, evaluator),
+                    failure -> log("Forecast retraining failed (" + failure.getClass().getSimpleName() + ")"));
+        }
+    }
+
+    @Override
+    public void destroy() {
+        if (retraining != null) {
+            retraining.close();
+        }
+    }
+
+    @Override
+    protected void doPost(HttpServletRequest request, HttpServletResponse response) throws IOException {
+        if (!RETRAIN.equals(request.getServletPath())) {
+            response.setHeader("Allow", "GET, HEAD, OPTIONS");
+            response.sendError(HttpServletResponse.SC_METHOD_NOT_ALLOWED);
+            return;
+        }
+        if (!WebSessionSecurity.validCsrf(request)) {
+            response.sendError(HttpServletResponse.SC_FORBIDDEN);
+            return;
+        }
+        if (retraining == null) {
+            response.sendError(HttpServletResponse.SC_SERVICE_UNAVAILABLE);
+            return;
+        }
+        retraining.request();
+        response.setStatus(HttpServletResponse.SC_SEE_OTHER);
+        response.setHeader("Location", response.encodeRedirectURL(request.getContextPath() + DASHBOARD));
     }
 
     @Override
     protected void doGet(HttpServletRequest request, HttpServletResponse response)
             throws ServletException, IOException {
+        if (!DASHBOARD.equals(request.getServletPath())) {
+            response.setHeader("Allow", "POST, OPTIONS");
+            response.sendError(HttpServletResponse.SC_METHOD_NOT_ALLOWED);
+            return;
+        }
         response.setHeader("Cache-Control", "no-store");
 
+        if (retraining != null) {
+            request.setAttribute("retrainingStatus", retraining.status());
+            request.setAttribute("forecastCsrfToken", WebSessionSecurity.csrfToken(request));
+        }
         request.setAttribute("demoForecasts", demoForecasts);
         request.setAttribute("minimumWeeks", ForecastEligibility.MIN_WEEKS);
         request.setAttribute("minimumRentals", ForecastEligibility.MIN_RENTALS);
@@ -84,6 +135,23 @@ public final class AdminForecastingServlet extends HttpServlet {
 
         request.getRequestDispatcher("/WEB-INF/views/admin/forecasting/index.jsp")
                 .forward(request, response);
+    }
+
+    private Path configuredFile(String key) {
+        String value = System.getenv(key);
+        if (value == null || value.isBlank()) {
+            return null;
+        }
+        try {
+            Path path = Path.of(value);
+            if (path.isAbsolute() && Files.isRegularFile(path)) {
+                return path;
+            }
+        } catch (IllegalArgumentException exception) {
+            // Report the setting name without copying its value into logs.
+        }
+        log("Invalid forecasting file configured in " + key);
+        return null;
     }
 
     private static List<DemoForecast> loadDemoForecasts() throws IOException {
