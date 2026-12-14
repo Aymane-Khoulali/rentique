@@ -1,0 +1,148 @@
+package ma.uir.awd.model;
+
+import java.io.IOException;
+import java.math.BigDecimal;
+import java.math.RoundingMode;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
+import java.time.Clock;
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.util.ArrayList;
+import java.util.HexFormat;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.concurrent.TimeUnit;
+
+import ma.uir.awd.config.HibernateUtil;
+import ma.uir.awd.dao.PublishedDemandForecastDao;
+import ma.uir.awd.dao.PublishedDemandForecastDao.Candidate;
+import ma.uir.awd.dao.WeeklyRentalDemandDao;
+import ma.uir.awd.dao.WeeklyRentalDemandDao.DemandHistory;
+import ma.uir.awd.dao.WeeklyRentalDemandDao.WeeklyDemand;
+
+public final class RealDemandForecastJob {
+
+    private static final int TEST_WEEKS = 16;
+    private static final Set<String> ALGORITHMS = Set.of("RIDGE", "SEASONAL_NAIVE", "MOVING_AVERAGE");
+
+    private RealDemandForecastJob() {}
+
+    public static void main(String[] args) throws IOException, InterruptedException {
+        if (args.length != 1) {
+            throw new IllegalArgumentException("Usage: RealDemandForecastJob <python-executable>");
+        }
+        try {
+            LocalDate asOf = LocalDate.now();
+            DemandHistory history = WeeklyRentalDemandDao.extract(asOf);
+            var eligible = WeeklyDemandExport.eligibleSeries(history);
+            if (eligible.isEmpty()) {
+                System.out.println("STATUS: INSUFFICIENT_DATA");
+                return;
+            }
+
+            var candidates = evaluate(Path.of(args[0]), eligible, history.lastCompleteWeekStart());
+            int published = PublishedDemandForecastDao.publish(candidates, LocalDateTime.now(Clock.systemUTC()),
+                    () -> eligible.equals(WeeklyDemandExport.eligibleSeries(
+                            WeeklyRentalDemandDao.extract(LocalDate.now()))));
+            System.out.printf("STATUS: READY (%d evaluated, %d newly published)%n", candidates.size(), published);
+        } finally {
+            HibernateUtil.shutdown();
+        }
+    }
+
+    private static List<Candidate> evaluate(Path python, Map<Long, List<WeeklyDemand>> series, LocalDate lastWeek)
+            throws IOException, InterruptedException {
+        Path work = Files.createTempDirectory("rentique-real-evaluation-");
+        Path source = work.resolve("history.csv");
+        Path output = work.resolve("report.tsv");
+        try {
+            WeeklyDemandExport.write(source, series);
+            ProcessBuilder command = new ProcessBuilder(python.toAbsolutePath().toString(), "-B",
+                    "ml/evaluate_real_demand.py", "--publication-tsv", source.toString());
+            command.redirectOutput(output.toFile());
+            command.redirectError(ProcessBuilder.Redirect.INHERIT);
+            for (String key : List.of("DB_HOST", "DB_PORT", "DB_NAME", "DB_USER", "DB_PASSWORD")) {
+                command.environment().remove(key);
+            }
+            Process process = command.start();
+            try {
+                if (!process.waitFor(120, TimeUnit.SECONDS)) {
+                    throw new IOException("Forecast evaluation timed out");
+                }
+                if (process.exitValue() != 0) {
+                    throw new IOException("Forecast evaluator exited with code " + process.exitValue());
+                }
+            } finally {
+                if (process.isAlive()) {
+                    process.destroyForcibly();
+                    process.waitFor();
+                }
+            }
+
+            Map<Long, List<WeeklyDemand>> expected = new LinkedHashMap<>(series);
+            List<Candidate> candidates = new ArrayList<>();
+            for (String line : Files.readAllLines(output, StandardCharsets.UTF_8)) {
+                String[] fields = line.split("\t", -1);
+                if (fields.length != 10 + PublishedDemandForecastDao.HORIZON) {
+                    throw new IOException("Unexpected forecast evaluator output");
+                }
+                long category = Long.parseLong(fields[0]);
+                List<WeeklyDemand> rows = expected.remove(category);
+                if (rows == null || !ALGORITHMS.contains(fields[1])) {
+                    throw new IOException("Unexpected category or algorithm in forecast evaluator output");
+                }
+                LocalDate first = rows.get(0).weekStart();
+                LocalDate trainEnd = lastWeek.minusWeeks(TEST_WEEKS);
+                LocalDate testStart = trainEnd.plusWeeks(1);
+                if (!first.toString().equals(fields[2]) || !trainEnd.toString().equals(fields[3])
+                        || !testStart.toString().equals(fields[4]) || !lastWeek.toString().equals(fields[5])) {
+                    throw new IOException("Forecast evaluator returned an unexpected date range");
+                }
+
+                List<BigDecimal> predictions = new ArrayList<>();
+                for (int i = 10; i < fields.length; i++) {
+                    predictions.add(decimal(fields[i], 2));
+                }
+                candidates.add(new Candidate(category, digest(rows), fields[1], first, trainEnd, testStart,
+                        lastWeek, decimal(fields[6], 4), decimal(fields[7], 4), decimal(fields[8], 4),
+                        decimal(fields[9], 4), List.copyOf(predictions)));
+            }
+            if (!expected.isEmpty()) {
+                throw new IOException("Forecast evaluation omitted eligible categories");
+            }
+            return List.copyOf(candidates);
+        } finally {
+            Files.deleteIfExists(output);
+            Files.deleteIfExists(source);
+            Files.deleteIfExists(work);
+        }
+    }
+
+    private static BigDecimal decimal(String raw, int scale) throws IOException {
+        BigDecimal parsed = new BigDecimal(raw);
+        BigDecimal value = parsed.setScale(scale, RoundingMode.HALF_UP);
+        if (parsed.signum() < 0 || value.precision() > 12) {
+            throw new IOException("Forecast metric or prediction is outside the database range");
+        }
+        return value;
+    }
+
+    private static String digest(List<WeeklyDemand> rows) {
+        try {
+            MessageDigest digest = MessageDigest.getInstance("SHA-256");
+            for (WeeklyDemand row : rows) {
+                String observation = row.weekStart() + ":" + row.rentalStarts() + "\n";
+                digest.update(observation.getBytes(StandardCharsets.UTF_8));
+            }
+            return HexFormat.of().formatHex(digest.digest(), 0, 24);
+        } catch (NoSuchAlgorithmException exception) {
+            throw new IllegalStateException("SHA-256 is required", exception);
+        }
+    }
+}

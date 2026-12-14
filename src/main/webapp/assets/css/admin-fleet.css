@@ -63,6 +63,12 @@
     font-size: 0.8rem;
 }
 
+.forecasting-panels {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 24px;
+}
+
 .admin-table-card {
     overflow: hidden;
 }
