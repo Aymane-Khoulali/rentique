@@ -1,0 +1,58 @@
+package ma.uir.awd.dao;
+
+import java.time.LocalDate;
+import java.util.List;
+
+import ma.uir.awd.config.DatabaseConfig;
+import ma.uir.awd.config.HibernateUtil;
+import ma.uir.awd.dao.WeeklyRentalDemandDao.WeeklyDemand;
+
+public final class WeeklyRentalDemandDaoIntegrationTest {
+
+    private WeeklyRentalDemandDaoIntegrationTest() {}
+
+    public static void main(String[] args) {
+        if (!"rentique_forecast_fixture".equals(DatabaseConfig.load().get("DB_NAME"))) {
+            throw new IllegalStateException("Run with scripts/test-weekly-demand-dao.sh");
+        }
+
+        try {
+            var history = WeeklyRentalDemandDao.extract(LocalDate.parse("2026-01-19"));
+            var expected = List.of(
+                    demand(11, "Fixture Compact", "2025-12-22", 2),
+                    demand(11, "Fixture Compact", "2025-12-29", 0),
+                    demand(11, "Fixture Compact", "2026-01-05", 1),
+                    demand(11, "Fixture Compact", "2026-01-12", 1),
+                    demand(22, "Fixture SUV", "2026-01-05", 1),
+                    demand(22, "Fixture SUV", "2026-01-12", 0)
+            );
+
+            require(history.observations().equals(expected),
+                    "Joined category weeks and zero-filled gaps: " + history.observations());
+            require(history.totalRentals() == 5, "Five fulfilled starts in complete weeks");
+            require(LocalDate.parse("2025-12-22").equals(history.firstRentalDate()),
+                    "Earliest actual pickup date");
+            require(LocalDate.parse("2026-01-12").equals(history.lastCompleteWeekStart()),
+                    "Last complete week starts January 12");
+
+            var afterAnotherWeek = WeeklyRentalDemandDao.extract(LocalDate.parse("2026-01-26"));
+            require(afterAnotherWeek.totalRentals() == 6
+                            && afterAnotherWeek.observations().contains(
+                                    demand(11, "Fixture Compact", "2026-01-19", 1)),
+                    "Pickup at the previous cutoff appears once its week closes");
+            System.out.println("Weekly rental demand DAO: 5/5 checks passed");
+        } finally {
+            HibernateUtil.shutdown();
+        }
+    }
+
+    private static WeeklyDemand demand(long id, String name, String week, long starts) {
+        return new WeeklyDemand(id, name, LocalDate.parse(week), starts);
+    }
+
+    private static void require(boolean condition, String message) {
+        if (!condition) {
+            throw new AssertionError(message);
+        }
+    }
+}
