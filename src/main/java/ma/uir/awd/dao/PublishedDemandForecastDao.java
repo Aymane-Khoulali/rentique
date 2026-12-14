@@ -38,7 +38,8 @@ public final class PublishedDemandForecastDao {
                                BigDecimal mae, BigDecimal rmse,
                                BigDecimal baselineMae, BigDecimal baselineRmse) {}
 
-    public record Published(LocalDate weekStart, BigDecimal rentals, ModelSummary model) {}
+    public record Published(long categoryId, boolean categoryActive, LocalDate weekStart,
+                            BigDecimal rentals, ModelSummary model) {}
 
     private PublishedDemandForecastDao() {}
 
@@ -130,7 +131,7 @@ public final class PublishedDemandForecastDao {
         }
         try (Session session = HibernateUtil.getSessionFactory().openSession()) {
             return session.createQuery("""
-                    select forecast.forecastWeekStart, forecast.predictedRentals, category.name, model
+                    select forecast.forecastWeekStart, forecast.predictedRentals, category, model
                     from DemandForecast forecast join forecast.forecastModel model join forecast.category category
                     where model.status = :status and model.modelVersion like :prefix
                         and model.testEndDate = :lastWeek and category.id in (:eligibleIds)
@@ -142,12 +143,14 @@ public final class PublishedDemandForecastDao {
                     .setParameterList("eligibleIds", eligibleIds)
                     .list().stream()
                     .map(row -> {
+                        VehicleCategory category = (VehicleCategory) row[2];
                         ForecastModel model = (ForecastModel) row[3];
-                        var summary = new ModelSummary((String) row[2], model.getModelVersion(),
+                        var summary = new ModelSummary(category.getName(), model.getModelVersion(),
                                 model.getAlgorithm(), model.getTrainingStartDate(), model.getTrainingEndDate(),
                                 model.getTestStartDate(), model.getTestEndDate(), model.getTrainedAt(),
                                 model.getMae(), model.getRmse(), model.getBaselineMae(), model.getBaselineRmse());
-                        return new Published((LocalDate) row[0], (BigDecimal) row[1], summary);
+                        return new Published(category.getId(), category.isActive(), (LocalDate) row[0],
+                                (BigDecimal) row[1], summary);
                     })
                     .toList();
         }

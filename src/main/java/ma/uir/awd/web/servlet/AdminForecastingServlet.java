@@ -27,6 +27,8 @@ import ma.uir.awd.dao.PublishedDemandForecastDao;
 import ma.uir.awd.dao.PublishedDemandForecastDao.Published;
 import ma.uir.awd.dao.WeeklyRentalDemandDao;
 import ma.uir.awd.dao.WeeklyRentalDemandDao.DemandHistory;
+import ma.uir.awd.metier.service.ForecastPricingService;
+import ma.uir.awd.metier.service.ForecastPricingService.Policy;
 import ma.uir.awd.metier.service.ForecastRetraining;
 import ma.uir.awd.model.ForecastEligibility;
 import ma.uir.awd.model.ForecastEligibility.CategoryResult;
@@ -47,6 +49,7 @@ public final class AdminForecastingServlet extends HttpServlet {
 
     private List<DemoForecast> demoForecasts;
     private ForecastRetraining retraining;
+    private Policy pricingPolicy;
 
     @Override
     public void init() throws ServletException {
@@ -55,6 +58,8 @@ public final class AdminForecastingServlet extends HttpServlet {
         } catch (IOException | IllegalArgumentException exception) {
             throw new ServletException("Unable to load the synthetic forecast snapshot", exception);
         }
+
+        pricingPolicy = loadPricingPolicy();
 
         Path python = configuredFile("RENTIQUE_FORECAST_PYTHON");
         Path evaluator = configuredFile("RENTIQUE_FORECAST_EVALUATOR");
@@ -122,6 +127,11 @@ public final class AdminForecastingServlet extends HttpServlet {
             request.setAttribute("eligibleCategories", eligibleIds.size());
             request.setAttribute("publishedForecasts", forecasts);
             request.setAttribute("publishedModels", forecasts.stream().map(Published::model).distinct().toList());
+            if (pricingPolicy != null) {
+                request.setAttribute("pricingPolicy", pricingPolicy);
+                request.setAttribute("pricingRecommendations",
+                        ForecastPricingService.recommend(history, forecasts, pricingPolicy));
+            }
             String status = eligibleIds.isEmpty() ? "INSUFFICIENT_DATA" : "ELIGIBLE";
             if (!forecasts.isEmpty()) {
                 status = "READY";
@@ -135,6 +145,24 @@ public final class AdminForecastingServlet extends HttpServlet {
 
         request.getRequestDispatcher("/WEB-INF/views/admin/forecasting/index.jsp")
                 .forward(request, response);
+    }
+
+    private Policy loadPricingPolicy() {
+        Policy defaults = ForecastPricingService.DEFAULT_POLICY;
+        try {
+            return new Policy(
+                    configuredNumber("RENTIQUE_PRICING_REFERENCE_WEEKS", defaults.referenceWeeks()),
+                    configuredNumber("RENTIQUE_PRICING_DEMAND_BAND_PERCENT", defaults.demandBandPercent()),
+                    configuredNumber("RENTIQUE_PRICING_ADJUSTMENT_PERCENT", defaults.adjustmentPercent()));
+        } catch (IllegalArgumentException exception) {
+            log("Forecast pricing recommendations disabled due to invalid policy settings");
+            return null;
+        }
+    }
+
+    private static int configuredNumber(String key, int fallback) {
+        String value = System.getenv(key);
+        return value == null || value.isBlank() ? fallback : Integer.parseInt(value.strip());
     }
 
     private Path configuredFile(String key) {

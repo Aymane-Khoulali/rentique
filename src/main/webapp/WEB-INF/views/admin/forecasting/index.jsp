@@ -3,6 +3,9 @@
 <%@ page import="ma.uir.awd.web.servlet.AdminForecastingServlet.DemoForecast" %>
 <%@ page import="ma.uir.awd.dao.PublishedDemandForecastDao.ModelSummary" %>
 <%@ page import="ma.uir.awd.dao.PublishedDemandForecastDao.Published" %>
+<%@ page import="ma.uir.awd.metier.service.ForecastPricingService.Policy" %>
+<%@ page import="ma.uir.awd.metier.service.ForecastPricingService.Recommendation" %>
+<%@ page import="ma.uir.awd.metier.service.ForecastPricingService.Signal" %>
 <%@ page import="ma.uir.awd.metier.service.ForecastRetraining.Status" %>
 <%@ page import="ma.uir.awd.metier.service.ForecastRetraining.State" %>
 <%@ include file="../admin-values.jspf" %>
@@ -139,6 +142,60 @@
                     </div>
                 </section>
             <% } %>
+
+            <section class="card admin-table-card" aria-labelledby="pricing-heading">
+                <div class="admin-table-heading">
+                    <div>
+                        <h2 id="pricing-heading">Forecast-assisted pricing</h2>
+                        <% Policy pricing = (Policy) request.getAttribute("pricingPolicy");
+                           List<?> suggestions = (List<?>) request.getAttribute("pricingRecommendations");
+                           if ("HISTORY_UNAVAILABLE".equals(request.getAttribute("historyStatus"))) { %>
+                            <p>Recommendations are unavailable while rental history is unavailable.</p>
+                        <% } else if (pricing == null) { %>
+                            <p>Pricing recommendation settings need review.</p>
+                        <% } else if (suggestions.isEmpty()) { %>
+                            <p>Recommendations require a current published forecast for an active category.</p>
+                        <% } else { %>
+                            <p>Forecasts at least <%= pricing.demandBandPercent() %>% above or below the
+                               <%= pricing.referenceWeeks() %>-week average suggest a
+                               <%= pricing.adjustmentPercent() %>% increase or decrease.
+                               Review each suggestion before changing a daily rate.</p>
+                        <% } %>
+                    </div>
+                </div>
+                <% if (suggestions != null && !suggestions.isEmpty()) { %>
+                    <div class="admin-table-wrapper" role="region" aria-labelledby="pricing-heading" tabindex="0">
+                        <table class="admin-vehicle-table" aria-labelledby="pricing-heading">
+                            <thead>
+                                <tr>
+                                    <th scope="col">Category</th>
+                                    <th scope="col">Week starting</th>
+                                    <th scope="col">Forecast starts</th>
+                                    <th scope="col">Recent weekly average</th>
+                                    <th scope="col">Suggested daily rate change</th>
+                                    <th scope="col">Reason</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                            <% for (Object row : suggestions) {
+                                   Recommendation suggestion = (Recommendation) row;
+                                   boolean noReference = suggestion.signal() == Signal.NO_REFERENCE;
+                                   int adjustment = suggestion.adjustmentPercent();
+                            %>
+                                <tr>
+                                    <td><%= html(suggestion.categoryName()) %></td>
+                                    <td><time datetime="<%= suggestion.weekStart() %>"><%= suggestion.weekStart() %></time></td>
+                                    <td><%= suggestion.predictedStarts().toPlainString() %></td>
+                                    <td><%= noReference ? "Unavailable" : suggestion.referenceStarts().toPlainString() %></td>
+                                    <td><%= noReference ? "Unavailable" : (adjustment > 0 ? "+" : "") + adjustment + "%" %></td>
+                                    <td><%= suggestion.signal().reason() %></td>
+                                </tr>
+                            <% } %>
+                            </tbody>
+                        </table>
+                    </div>
+                <% } %>
+            </section>
 
             <section class="card admin-table-card" aria-labelledby="demo-heading">
                 <div class="admin-table-heading">

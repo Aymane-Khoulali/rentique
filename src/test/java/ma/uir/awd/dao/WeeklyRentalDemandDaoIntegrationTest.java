@@ -1,5 +1,6 @@
 package ma.uir.awd.dao;
 
+import java.math.BigDecimal;
 import java.time.DayOfWeek;
 import java.time.LocalDate;
 import java.time.temporal.TemporalAdjusters;
@@ -9,6 +10,7 @@ import java.util.Set;
 import ma.uir.awd.config.DatabaseConfig;
 import ma.uir.awd.config.HibernateUtil;
 import ma.uir.awd.dao.WeeklyRentalDemandDao.WeeklyDemand;
+import ma.uir.awd.metier.service.ForecastPricingService;
 
 public final class WeeklyRentalDemandDaoIntegrationTest {
 
@@ -77,6 +79,14 @@ public final class WeeklyRentalDemandDaoIntegrationTest {
                     && forecast.weekStart().equals(lastWeek.plusWeeks(offset + 1)),
                     "Published forecasts reference the same model for four consecutive weeks");
         }
+        var suggestions = ForecastPricingService.recommend(WeeklyRentalDemandDao.extract(LocalDate.now()),
+                forecasts, ForecastPricingService.DEFAULT_POLICY);
+        require(suggestions.size() == 4, "Published category is eligible for four weekly suggestions");
+        require(suggestions.stream().allMatch(suggestion ->
+                        suggestion.referenceStarts().compareTo(new BigDecimal("9.88")) == 0
+                        && suggestion.adjustmentPercent() == 0),
+                "Current forecast produces no price change against actual recent rentals");
+
         require(PublishedDemandForecastDao.findCurrent(lastWeek, Set.of(11L)).isEmpty(),
                 "Published forecasts are limited to eligible category IDs");
         require(PublishedDemandForecastDao.findCurrent(lastWeek.plusWeeks(1), Set.of(44L)).isEmpty(),
