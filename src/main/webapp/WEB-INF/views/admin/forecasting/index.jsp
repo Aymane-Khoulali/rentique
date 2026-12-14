@@ -1,6 +1,7 @@
 <%@ page contentType="text/html; charset=UTF-8" pageEncoding="UTF-8" %>
 <%@ page import="java.util.List" %>
 <%@ page import="ma.uir.awd.web.servlet.AdminForecastingServlet.DemoForecast" %>
+<%@ page import="ma.uir.awd.dao.PublishedDemandForecastDao.ModelSummary" %>
 <%@ page import="ma.uir.awd.dao.PublishedDemandForecastDao.Published" %>
 <%@ include file="../admin-values.jspf" %>
 <jsp:include page="/WEB-INF/views/shared/header.jsp">
@@ -47,7 +48,6 @@
                                     <th scope="col">Category</th>
                                     <th scope="col">Week starting</th>
                                     <th scope="col">Expected rental starts</th>
-                                    <th scope="col">Model</th>
                                 </tr>
                             </thead>
                             <tbody>
@@ -55,10 +55,51 @@
                                    Published forecast = (Published) row;
                             %>
                                 <tr>
-                                    <td><%= html(forecast.categoryName()) %></td>
+                                    <td><%= html(forecast.model().categoryName()) %></td>
                                     <td><time datetime="<%= forecast.weekStart() %>"><%= forecast.weekStart() %></time></td>
                                     <td><%= forecast.rentals() %></td>
-                                    <td><%= html(forecast.algorithm()) %></td>
+                                </tr>
+                            <% } %>
+                            </tbody>
+                        </table>
+                    </div>
+                </section>
+                <section class="card admin-table-card" aria-labelledby="model-heading">
+                    <div class="admin-table-heading">
+                        <div>
+                            <h2 id="model-heading">Model evaluation</h2>
+                            <p>MAE and RMSE measure errors in weekly rental starts over the held-out weeks.</p>
+                        </div>
+                    </div>
+                    <div class="admin-table-wrapper" role="region" aria-labelledby="model-heading" tabindex="0">
+                        <table class="admin-vehicle-table" aria-labelledby="model-heading">
+                            <thead>
+                                <tr>
+                                    <th scope="col">Category</th>
+                                    <th scope="col">Published model</th>
+                                    <th scope="col">Evaluation weeks</th>
+                                    <th scope="col">Model MAE / RMSE</th>
+                                    <th scope="col">Best baseline MAE / RMSE</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                            <% for (Object row : (List<?>) request.getAttribute("publishedModels")) {
+                                   ModelSummary model = (ModelSummary) row;
+                            %>
+                                <tr>
+                                    <th scope="row"><%= html(model.categoryName()) %></th>
+                                    <td>
+                                        <strong><%= html(model.algorithm().replace('_', ' ')) %></strong><br>
+                                        <code class="forecast-model-version"><%= html(model.version()) %></code>
+                                        Trained <time datetime="<%= model.trainedAt() %>Z"><%= model.trainedAt().toLocalDate() %>
+                                            <%= model.trainedAt().toLocalTime().withSecond(0).withNano(0) %></time> UTC
+                                    </td>
+                                    <td>
+                                        Initial training <%= model.trainingStart() %> to <%= model.trainingEnd() %><br>
+                                        Holdout <%= model.testStart() %> to <%= model.testEnd() %>
+                                    </td>
+                                    <td><%= model.mae().toPlainString() %> / <%= model.rmse().toPlainString() %></td>
+                                    <td><%= model.baselineMae().toPlainString() %> / <%= model.baselineRmse().toPlainString() %></td>
                                 </tr>
                             <% } %>
                             </tbody>

@@ -58,11 +58,24 @@ public final class WeeklyRentalDemandDaoIntegrationTest {
                 .minusWeeks(1);
         var forecasts = PublishedDemandForecastDao.findCurrent(lastWeek, Set.of(44L));
         require(forecasts.size() == 4, "Current forecast query returns one four-week horizon");
+        var model = forecasts.get(0).model();
+        require(model.categoryName().equals("Fixture Forecast Category")
+                        && model.version().startsWith("actual-demand-v1-44-")
+                        && model.trainedAt() != null,
+                "Current forecasts identify the published model version and training timestamp");
+        require(model.trainingStart().equals(lastWeek.minusWeeks(103))
+                        && model.trainingEnd().equals(lastWeek.minusWeeks(16))
+                        && model.testStart().equals(lastWeek.minusWeeks(15))
+                        && model.testEnd().equals(lastWeek),
+                "Model summary reports the initial training window and chronological holdout");
+        require(model.mae().signum() >= 0 && model.rmse().signum() >= 0
+                        && model.baselineMae().signum() >= 0 && model.baselineRmse().signum() >= 0,
+                "Model and baseline evaluation metrics are available");
         for (int offset = 0; offset < forecasts.size(); offset++) {
             var forecast = forecasts.get(offset);
-            require(forecast.categoryName().equals("Fixture Forecast Category")
+            require(forecast.model().equals(model)
                     && forecast.weekStart().equals(lastWeek.plusWeeks(offset + 1)),
-                    "Published forecasts match the live category and four consecutive weeks");
+                    "Published forecasts reference the same model for four consecutive weeks");
         }
         require(PublishedDemandForecastDao.findCurrent(lastWeek, Set.of(11L)).isEmpty(),
                 "Published forecasts are limited to eligible category IDs");

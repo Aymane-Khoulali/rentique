@@ -22,6 +22,7 @@ import javax.servlet.http.HttpServletResponse;
 import org.hibernate.HibernateException;
 
 import ma.uir.awd.dao.PublishedDemandForecastDao;
+import ma.uir.awd.dao.PublishedDemandForecastDao.Published;
 import ma.uir.awd.dao.WeeklyRentalDemandDao;
 import ma.uir.awd.dao.WeeklyRentalDemandDao.DemandHistory;
 import ma.uir.awd.model.ForecastEligibility;
@@ -69,6 +70,7 @@ public final class AdminForecastingServlet extends HttpServlet {
             request.setAttribute("lastCompleteWeek", history.lastCompleteWeekStart());
             request.setAttribute("eligibleCategories", eligibleIds.size());
             request.setAttribute("publishedForecasts", forecasts);
+            request.setAttribute("publishedModels", forecasts.stream().map(Published::model).distinct().toList());
             String status = eligibleIds.isEmpty() ? "INSUFFICIENT_DATA" : "ELIGIBLE";
             if (!forecasts.isEmpty()) {
                 status = "READY";
