@@ -103,12 +103,6 @@ public final class CustomerReservationServlet extends HttpServlet {
                     request.getParameter("vehicleId")
             );
 
-            if (vehicleId <= 0) {
-                throw new IllegalArgumentException(
-                        "Invalid vehicle ID"
-                );
-            }
-
             pickupDate = LocalDateTime.parse(
                     request.getParameter("pickupDate")
             );
@@ -116,18 +110,6 @@ public final class CustomerReservationServlet extends HttpServlet {
             returnDate = LocalDateTime.parse(
                     request.getParameter("returnDate")
             );
-
-            if (!pickupDate.isAfter(LocalDateTime.now())) {
-                throw new IllegalArgumentException(
-                        "Pickup date must be in the future"
-                );
-            }
-
-            if (!returnDate.isAfter(pickupDate)) {
-                throw new IllegalArgumentException(
-                        "Return must be after pickup"
-                );
-            }
 
         } catch (NumberFormatException
                  | DateTimeParseException
@@ -139,12 +121,22 @@ public final class CustomerReservationServlet extends HttpServlet {
             );
             return;
 
-        } catch (IllegalArgumentException exception) {
+        }
 
-            response.sendError(
-                    HttpServletResponse.SC_BAD_REQUEST,
-                    "Invalid rental period"
-            );
+        if (vehicleId <= 0) {
+            response.sendError(HttpServletResponse.SC_BAD_REQUEST, "Invalid vehicle ID");
+            return;
+        }
+
+        if (!pickupDate.isAfter(LocalDateTime.now())) {
+            response.sendRedirect(request.getContextPath()
+                    + "/vehicle?id=" + vehicleId + "&booking=pickup-past#rental-date-form");
+            return;
+        }
+
+        if (!returnDate.isAfter(pickupDate)) {
+            response.sendRedirect(request.getContextPath()
+                    + "/vehicle?id=" + vehicleId + "&booking=return-order#rental-date-form");
             return;
         }
 

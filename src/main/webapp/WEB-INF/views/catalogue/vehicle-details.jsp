@@ -1,4 +1,6 @@
 <%@ page contentType="text/html; charset=UTF-8" pageEncoding="UTF-8" %>
+<%@ page import="java.time.ZonedDateTime" %>
+<%@ page import="java.time.format.DateTimeFormatter" %>
 <%@ page import="ma.uir.awd.entity.Vehicle" %>
 <%@ page import="ma.uir.awd.web.security.WebSessionSecurity" %>
 <%!
@@ -189,6 +191,17 @@ boolean canRequestBooking =
                             handled separately.
                         </p>
 
+                        <%
+                        ZonedDateTime bookingTime = (ZonedDateTime) request.getAttribute("bookingTime");
+                        String bookingResult = request.getParameter("booking");
+                        %>
+                        <p class="text-muted">
+                            Booking times use <%= html(bookingTime.getZone().getId()) %>.
+                            Server time when this page loaded was
+                            <time datetime="<%= bookingTime.format(DateTimeFormatter.ISO_OFFSET_DATE_TIME) %>"><%=
+                                    bookingTime.format(DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm")) %></time>.
+                        </p>
+
                         <form id="rental-date-form"
                               method="post"
                               action="<%= request.getContextPath() %>/customer/reservations">
@@ -201,6 +214,16 @@ boolean canRequestBooking =
                                    name="vehicleId"
                                    value="<%= vehicle.getId() %>">
 
+                            <% if ("pickup-past".equals(bookingResult) || "return-order".equals(bookingResult)) { %>
+                            <p class="details-availability" role="alert">
+                                <% if ("pickup-past".equals(bookingResult)) { %>
+                                    Choose a pickup time after the current booking time.
+                                <% } else { %>
+                                    Choose a return time after pickup.
+                                <% } %>
+                            </p>
+                            <% } %>
+
                             <div class="form-group">
                                 <label class="form-label"
                                        for="pickup-date">
@@ -211,6 +234,7 @@ boolean canRequestBooking =
                                        type="datetime-local"
                                        id="pickup-date"
                                        name="pickupDate"
+                                       min="<%= request.getAttribute("earliestPickup") %>"
                                        required>
                             </div>
 
@@ -256,8 +280,6 @@ boolean canRequestBooking =
                         <% } %>
 
                         <%
-                        String bookingResult =
-                                request.getParameter("booking");
                         if ("created".equals(bookingResult)) {
                         %>
                         <div class="details-availability"

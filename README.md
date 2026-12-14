@@ -1,6 +1,11 @@
 # rentique
 Intelligent Car Rental &amp; Fleet Management Platform powered by Java EE, Hibernate, MySQL, and Machine Learning.
 
+## Local setup and walkthrough
+
+Follow the [local demo guide](docs/local-demo.md) to set up an isolated database and
+walk through reservation, pickup, return, invoicing, and forecasting.
+
 ## Forecast-assisted pricing
 
 The administration dashboard compares each current published weekly forecast for an
