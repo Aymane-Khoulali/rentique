@@ -1,6 +1,8 @@
 package ma.uir.awd.web.servlet;
 
 import java.io.IOException;
+import java.time.ZonedDateTime;
+import java.time.temporal.ChronoUnit;
 import java.util.List;
 
 import javax.servlet.ServletException;
@@ -68,6 +70,10 @@ public final class VehicleDetailsServlet extends HttpServlet {
             }
 
             request.setAttribute("vehicle", vehicles.get(0));
+            ZonedDateTime bookingTime = ZonedDateTime.now();
+            request.setAttribute("bookingTime", bookingTime);
+            request.setAttribute("earliestPickup", bookingTime.toLocalDateTime()
+                    .truncatedTo(ChronoUnit.MINUTES).plusMinutes(1));
 
             response.setHeader("Cache-Control", "no-store");
 
