@@ -1,7 +1,10 @@
 <%@ page contentType="text/html; charset=UTF-8" pageEncoding="UTF-8" %>
 <%@ page import="java.util.List" %>
 <%@ page import="ma.uir.awd.web.servlet.AdminForecastingServlet.DemoForecast" %>
+<%@ page import="ma.uir.awd.dao.PublishedDemandForecastDao.ModelSummary" %>
 <%@ page import="ma.uir.awd.dao.PublishedDemandForecastDao.Published" %>
+<%@ page import="ma.uir.awd.metier.service.ForecastRetraining.Status" %>
+<%@ page import="ma.uir.awd.metier.service.ForecastRetraining.State" %>
 <%@ include file="../admin-values.jspf" %>
 <jsp:include page="/WEB-INF/views/shared/header.jsp">
     <jsp:param name="pageTitle" value="Demand Forecasting | Rentique" />
@@ -35,6 +38,36 @@
                 <% } %>
             </section>
 
+            <section class="card card-body" aria-labelledby="retraining-heading">
+                <h2 id="retraining-heading">Retraining</h2>
+                <% Status retraining = (Status) request.getAttribute("retrainingStatus");
+                   if (retraining == null) { %>
+                    <p>Browser retraining is disabled on this deployment. Run the forecasting job from the CLI.</p>
+                <% } else { %>
+                    <p role="status">
+                        <% switch (retraining.state()) {
+                            case IDLE: %> No retraining requested since the application started. <% break;
+                            case RUNNING: %> Retraining in progress. Reload this page for the outcome. <% break;
+                            case INSUFFICIENT_DATA: %> Retraining skipped. No category has sufficient rental history. <% break;
+                            case READY: %> Evaluated <%= retraining.evaluated() %> categories.
+                                           Published <%= retraining.published() %> model versions. <% break;
+                            case FAILED: %> Retraining failed. Check the application logs. <% break;
+                        } %>
+                        <% if (retraining.updatedAt() != null) { %>
+                            <time datetime="<%= retraining.updatedAt() %>"><%= retraining.updatedAt().truncatedTo(
+                                    java.time.temporal.ChronoUnit.SECONDS) %></time>
+                        <% } %>
+                    </p>
+                    <% if (retraining.state() != State.RUNNING) { %>
+                        <form method="post" action="${pageContext.request.contextPath}/admin/forecasting/retrain">
+                            <input type="hidden" name="_csrf"
+                                   value="<%= html((String) request.getAttribute("forecastCsrfToken")) %>">
+                            <button class="btn btn-primary" type="submit">Run retraining</button>
+                        </form>
+                    <% } %>
+                <% } %>
+            </section>
+
             <% if ("READY".equals(request.getAttribute("historyStatus"))) { %>
                 <section class="card admin-table-card" aria-labelledby="published-heading">
                     <div class="admin-table-heading">
@@ -47,7 +80,6 @@
                                     <th scope="col">Category</th>
                                     <th scope="col">Week starting</th>
                                     <th scope="col">Expected rental starts</th>
-                                    <th scope="col">Model</th>
                                 </tr>
                             </thead>
                             <tbody>
@@ -55,10 +87,51 @@
                                    Published forecast = (Published) row;
                             %>
                                 <tr>
-                                    <td><%= html(forecast.categoryName()) %></td>
+                                    <td><%= html(forecast.model().categoryName()) %></td>
                                     <td><time datetime="<%= forecast.weekStart() %>"><%= forecast.weekStart() %></time></td>
                                     <td><%= forecast.rentals() %></td>
-                                    <td><%= html(forecast.algorithm()) %></td>
+                                </tr>
+                            <% } %>
+                            </tbody>
+                        </table>
+                    </div>
+                </section>
+                <section class="card admin-table-card" aria-labelledby="model-heading">
+                    <div class="admin-table-heading">
+                        <div>
+                            <h2 id="model-heading">Model evaluation</h2>
+                            <p>MAE and RMSE measure errors in weekly rental starts over the held-out weeks.</p>
+                        </div>
+                    </div>
+                    <div class="admin-table-wrapper" role="region" aria-labelledby="model-heading" tabindex="0">
+                        <table class="admin-vehicle-table" aria-labelledby="model-heading">
+                            <thead>
+                                <tr>
+                                    <th scope="col">Category</th>
+                                    <th scope="col">Published model</th>
+                                    <th scope="col">Evaluation weeks</th>
+                                    <th scope="col">Model MAE / RMSE</th>
+                                    <th scope="col">Best baseline MAE / RMSE</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                            <% for (Object row : (List<?>) request.getAttribute("publishedModels")) {
+                                   ModelSummary model = (ModelSummary) row;
+                            %>
+                                <tr>
+                                    <th scope="row"><%= html(model.categoryName()) %></th>
+                                    <td>
+                                        <strong><%= html(model.algorithm().replace('_', ' ')) %></strong><br>
+                                        <code class="forecast-model-version"><%= html(model.version()) %></code>
+                                        Trained <time datetime="<%= model.trainedAt() %>Z"><%= model.trainedAt().toLocalDate() %>
+                                            <%= model.trainedAt().toLocalTime().withSecond(0).withNano(0) %></time> UTC
+                                    </td>
+                                    <td>
+                                        Initial training <%= model.trainingStart() %> to <%= model.trainingEnd() %><br>
+                                        Holdout <%= model.testStart() %> to <%= model.testEnd() %>
+                                    </td>
+                                    <td><%= model.mae().toPlainString() %> / <%= model.rmse().toPlainString() %></td>
+                                    <td><%= model.baselineMae().toPlainString() %> / <%= model.baselineRmse().toPlainString() %></td>
                                 </tr>
                             <% } %>
                             </tbody>

@@ -69,6 +69,13 @@
     gap: 24px;
 }
 
+.forecast-model-version {
+    display: block;
+    max-inline-size: 28ch;
+    overflow-wrap: anywhere;
+    white-space: normal;
+}
+
 .admin-table-card {
     overflow: hidden;
 }
