@@ -1,7 +1,10 @@
 package ma.uir.awd.dao;
 
+import java.time.DayOfWeek;
 import java.time.LocalDate;
+import java.time.temporal.TemporalAdjusters;
 import java.util.List;
+import java.util.Set;
 
 import ma.uir.awd.config.DatabaseConfig;
 import ma.uir.awd.config.HibernateUtil;
@@ -17,6 +20,10 @@ public final class WeeklyRentalDemandDaoIntegrationTest {
         }
 
         try {
+            if (List.of(args).equals(List.of("--published"))) {
+                verifyPublishedForecasts();
+                return;
+            }
             var history = WeeklyRentalDemandDao.extract(LocalDate.parse("2026-01-19"));
             var expected = List.of(
                     demand(11, "Fixture Compact", "2025-12-22", 2),
@@ -44,6 +51,23 @@ public final class WeeklyRentalDemandDaoIntegrationTest {
         } finally {
             HibernateUtil.shutdown();
         }
+    }
+
+    private static void verifyPublishedForecasts() {
+        LocalDate lastWeek = LocalDate.now().with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY))
+                .minusWeeks(1);
+        var forecasts = PublishedDemandForecastDao.findCurrent(lastWeek, Set.of(44L));
+        require(forecasts.size() == 4, "Current forecast query returns one four-week horizon");
+        for (int offset = 0; offset < forecasts.size(); offset++) {
+            var forecast = forecasts.get(offset);
+            require(forecast.categoryName().equals("Fixture Forecast Category")
+                    && forecast.weekStart().equals(lastWeek.plusWeeks(offset + 1)),
+                    "Published forecasts match the live category and four consecutive weeks");
+        }
+        require(PublishedDemandForecastDao.findCurrent(lastWeek, Set.of(11L)).isEmpty(),
+                "Published forecasts are limited to eligible category IDs");
+        require(PublishedDemandForecastDao.findCurrent(lastWeek.plusWeeks(1), Set.of(44L)).isEmpty(),
+                "Published forecasts from older history do not appear in the current horizon");
     }
 
     private static WeeklyDemand demand(long id, String name, String week, long starts) {

@@ -10,6 +10,8 @@ import java.nio.charset.StandardCharsets;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Set;
+import java.util.stream.Collectors;
 
 import javax.servlet.ServletException;
 import javax.servlet.annotation.WebServlet;
@@ -19,6 +21,7 @@ import javax.servlet.http.HttpServletResponse;
 
 import org.hibernate.HibernateException;
 
+import ma.uir.awd.dao.PublishedDemandForecastDao;
 import ma.uir.awd.dao.WeeklyRentalDemandDao;
 import ma.uir.awd.dao.WeeklyRentalDemandDao.DemandHistory;
 import ma.uir.awd.model.ForecastEligibility;
@@ -56,15 +59,21 @@ public final class AdminForecastingServlet extends HttpServlet {
 
         try {
             DemandHistory history = WeeklyRentalDemandDao.extract(LocalDate.now());
-            long eligibleCategories = ForecastEligibility.evaluate(history).stream()
+            Set<Long> eligibleIds = ForecastEligibility.evaluate(history).stream()
                     .filter(CategoryResult::eligible)
-                    .count();
+                    .map(CategoryResult::categoryId)
+                    .collect(Collectors.toSet());
+            var forecasts = PublishedDemandForecastDao.findCurrent(history.lastCompleteWeekStart(), eligibleIds);
 
             request.setAttribute("historyRentals", history.totalRentals());
             request.setAttribute("lastCompleteWeek", history.lastCompleteWeekStart());
-            request.setAttribute("eligibleCategories", eligibleCategories);
-            request.setAttribute("historyStatus",
-                    eligibleCategories == 0 ? "INSUFFICIENT_DATA" : "ELIGIBLE");
+            request.setAttribute("eligibleCategories", eligibleIds.size());
+            request.setAttribute("publishedForecasts", forecasts);
+            String status = eligibleIds.isEmpty() ? "INSUFFICIENT_DATA" : "ELIGIBLE";
+            if (!forecasts.isEmpty()) {
+                status = "READY";
+            }
+            request.setAttribute("historyStatus", status);
         } catch (HibernateException | IllegalStateException exception) {
             log("Unable to read rental demand history (" + exception.getClass().getSimpleName() + ")");
             response.setStatus(HttpServletResponse.SC_SERVICE_UNAVAILABLE);

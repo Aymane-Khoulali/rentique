@@ -1,6 +1,8 @@
 <%@ page contentType="text/html; charset=UTF-8" pageEncoding="UTF-8" %>
 <%@ page import="java.util.List" %>
 <%@ page import="ma.uir.awd.web.servlet.AdminForecastingServlet.DemoForecast" %>
+<%@ page import="ma.uir.awd.dao.PublishedDemandForecastDao.Published" %>
+<%@ include file="../admin-values.jspf" %>
 <jsp:include page="/WEB-INF/views/shared/header.jsp">
     <jsp:param name="pageTitle" value="Demand Forecasting | Rentique" />
 </jsp:include>
@@ -32,6 +34,38 @@
                     <% } %>
                 <% } %>
             </section>
+
+            <% if ("READY".equals(request.getAttribute("historyStatus"))) { %>
+                <section class="card admin-table-card" aria-labelledby="published-heading">
+                    <div class="admin-table-heading">
+                        <h2 id="published-heading">Published rental forecasts</h2>
+                    </div>
+                    <div class="admin-table-wrapper" role="region" aria-labelledby="published-heading" tabindex="0">
+                        <table class="admin-vehicle-table" aria-labelledby="published-heading">
+                            <thead>
+                                <tr>
+                                    <th scope="col">Category</th>
+                                    <th scope="col">Week starting</th>
+                                    <th scope="col">Expected rental starts</th>
+                                    <th scope="col">Model</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                            <% for (Object row : (List<?>) request.getAttribute("publishedForecasts")) {
+                                   Published forecast = (Published) row;
+                            %>
+                                <tr>
+                                    <td><%= html(forecast.categoryName()) %></td>
+                                    <td><time datetime="<%= forecast.weekStart() %>"><%= forecast.weekStart() %></time></td>
+                                    <td><%= forecast.rentals() %></td>
+                                    <td><%= html(forecast.algorithm()) %></td>
+                                </tr>
+                            <% } %>
+                            </tbody>
+                        </table>
+                    </div>
+                </section>
+            <% } %>
 
             <section class="card admin-table-card" aria-labelledby="demo-heading">
                 <div class="admin-table-heading">

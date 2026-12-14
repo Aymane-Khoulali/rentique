@@ -108,14 +108,37 @@ def evaluate(source):
     return {"data_source": REAL_SOURCE, "horizon": HORIZON, "categories": results}
 
 
+def publication_lines(report):
+    for category in report["categories"]:
+        metrics = category["metrics"]
+        selected = category["selected_algorithm"]
+        baseline = min(
+            ("SEASONAL_NAIVE", "MOVING_AVERAGE"),
+            key=lambda name: (metrics[name]["mae"], metrics[name]["rmse"]),
+        )
+        fields = [
+            category["category_id"], selected,
+            category["training_start_date"], category["training_end_date"],
+            category["test_start_date"], category["test_end_date"],
+            metrics[selected]["mae"], metrics[selected]["rmse"],
+            metrics[baseline]["mae"], metrics[baseline]["rmse"],
+            *(point["predicted_rentals"] for point in category["forecast"]),
+        ]
+        yield "\t".join(map(str, fields))
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("source", nargs="?", type=Path, help="Export file. Defaults to stdin.")
+    parser.add_argument("--publication-tsv", action="store_true", help=argparse.SUPPRESS)
     args = parser.parse_args()
 
     try:
         report = evaluate(args.source if args.source else sys.stdin)
-        print(json.dumps(report, allow_nan=False))
+        if args.publication_tsv:
+            print("\n".join(publication_lines(report)))
+        else:
+            print(json.dumps(report, allow_nan=False))
     except (ValueError, OSError) as error:
         parser.exit(2, f"Evaluation refused: {error}\n")
 

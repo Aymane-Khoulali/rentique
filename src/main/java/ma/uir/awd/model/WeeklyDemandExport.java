@@ -7,6 +7,8 @@ import java.nio.file.Path;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.LinkedHashMap;
+import java.util.Map;
 import java.util.Set;
 import java.util.stream.Collectors;
 
@@ -78,13 +80,8 @@ public final class WeeklyDemandExport {
             );
         }
 
-        Set<Long> eligibleIds =
-                evaluations.stream()
-                        .filter(CategoryResult::eligible)
-                        .map(CategoryResult::categoryId)
-                        .collect(Collectors.toSet());
-
-        if (eligibleIds.isEmpty()) {
+        Map<Long, List<WeeklyDemand>> eligible = eligibleSeries(history, evaluations);
+        if (eligible.isEmpty()) {
             // Prevent an older export from being mistaken
             // for the result of this ineligible run.
             Files.deleteIfExists(OUTPUT);
@@ -101,61 +98,51 @@ public final class WeeklyDemandExport {
             return;
         }
 
-        List<String> lines = new ArrayList<>();
-        lines.add(
-                "week_start,category_id,category_name,"
-                + "rental_starts,data_source"
-        );
-
-        for (WeeklyDemand row : history.observations()) {
-
-            if (!eligibleIds.contains(row.categoryId())) {
-                continue;
-            }
-
-            // First observed rental week is conservatively
-            // excluded because its coverage is unknown.
-            LocalDate firstWeek =
-                    history.observations().stream()
-                            .filter(observation ->
-                                    observation.categoryId()
-                                            .equals(row.categoryId()))
-                            .map(WeeklyDemand::weekStart)
-                            .min(LocalDate::compareTo)
-                            .orElseThrow();
-
-            if (!row.weekStart().isAfter(firstWeek)) {
-                continue;
-            }
-
-            lines.add(
-                    row.weekStart()
-                    + ","
-                    + row.categoryId()
-                    + ","
-                    + escapeCsv(row.categoryName())
-                    + ","
-                    + row.rentalStarts()
-                    + ",MYSQL_ACTUAL_RENTALS"
-            );
-        }
-
-        Files.createDirectories(OUTPUT.getParent());
-        Files.write(
-                OUTPUT,
-                lines,
-                StandardCharsets.UTF_8
-        );
+        write(OUTPUT, eligible);
 
         System.out.println();
         System.out.println("STATUS: ELIGIBLE");
-        System.out.println(
-                "Eligible categories: " + eligibleIds.size()
-        );
-        System.out.println(
-                "Exported observations: " + (lines.size() - 1)
-        );
+        System.out.println("Eligible categories: " + eligible.size());
+        System.out.println("Exported observations: "
+                + eligible.values().stream().mapToInt(List::size).sum());
         System.out.println("Output: " + OUTPUT);
+    }
+
+    static Map<Long, List<WeeklyDemand>> eligibleSeries(DemandHistory history) {
+        return eligibleSeries(history, ForecastEligibility.evaluate(history));
+    }
+
+    private static Map<Long, List<WeeklyDemand>> eligibleSeries(
+            DemandHistory history, List<CategoryResult> evaluations) {
+        Set<Long> eligibleIds = evaluations.stream()
+                .filter(CategoryResult::eligible)
+                .map(CategoryResult::categoryId)
+                .collect(Collectors.toSet());
+        Map<Long, List<WeeklyDemand>> grouped = new LinkedHashMap<>();
+        for (WeeklyDemand row : history.observations()) {
+            if (eligibleIds.contains(row.categoryId())) {
+                grouped.computeIfAbsent(row.categoryId(), id -> new ArrayList<>()).add(row);
+            }
+        }
+        // DAO observations are ordered by category ID then week start.
+        grouped.replaceAll((id, rows) -> List.copyOf(rows.subList(1, rows.size())));
+        return grouped;
+    }
+
+    static void write(Path output, Map<Long, List<WeeklyDemand>> eligible) throws IOException {
+        Files.createDirectories(output.toAbsolutePath().getParent());
+        try (var writer = Files.newBufferedWriter(output, StandardCharsets.UTF_8)) {
+            writer.write("week_start,category_id,category_name,rental_starts,data_source");
+            writer.newLine();
+            for (List<WeeklyDemand> rows : eligible.values()) {
+                for (WeeklyDemand row : rows) {
+                    writer.write(row.weekStart() + "," + row.categoryId() + ","
+                            + escapeCsv(row.categoryName()) + "," + row.rentalStarts()
+                            + ",MYSQL_ACTUAL_RENTALS");
+                    writer.newLine();
+                }
+            }
+        }
     }
 
     private static String escapeCsv(String value) {
