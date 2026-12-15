@@ -1,31 +1,6 @@
 <%@ page contentType="text/html; charset=UTF-8" pageEncoding="UTF-8" %>
-<%@ page import="java.util.List" %>
-<%@ page import="java.time.format.DateTimeFormatter" %>
-<%@ page import="ma.uir.awd.entity.Reservation" %>
-<%@ page import="ma.uir.awd.web.security.WebSessionSecurity" %>
-<%!
-private static String html(String value) {
-    if (value == null) return "";
-    return value.replace("&", "&amp;")
-            .replace("<", "&lt;")
-            .replace(">", "&gt;")
-            .replace("\"", "&quot;")
-            .replace("'", "&#39;");
-}
-%>
-<%
-List<Reservation> reservations =
-        (List<Reservation>) request.getAttribute("reservations");
-
-if (reservations == null) {
-    reservations = java.util.Collections.emptyList();
-}
-
-DateTimeFormatter formatter =
-        DateTimeFormatter.ofPattern("dd MMM yyyy, HH:mm");
-
-String notice = (String) request.getAttribute("staffNotice");
-%>
+<%@ taglib prefix="c" uri="http://java.sun.com/jsp/jstl/core" %>
+<%@ taglib prefix="fn" uri="http://java.sun.com/jsp/jstl/functions" %>
 
 <jsp:include page="/WEB-INF/views/shared/header.jsp">
     <jsp:param name="pageTitle"
@@ -49,15 +24,16 @@ String notice = (String) request.getAttribute("staffNotice");
                 confirming vehicle availability.
             </p>
 
-            <% if (notice != null) { %>
+            <c:if test="${not empty requestScope.staffNotice}">
                 <div class="card">
                     <div class="card-body" role="status">
-                        <p><%= html(notice) %></p>
+                        <p><c:out value="${requestScope.staffNotice}"/></p>
                     </div>
                 </div>
-            <% } %>
+            </c:if>
 
-            <% if (reservations.isEmpty()) { %>
+            <c:choose>
+            <c:when test="${empty reservations}">
 
                 <div class="card">
                     <div class="card-body">
@@ -68,56 +44,54 @@ String notice = (String) request.getAttribute("staffNotice");
                     </div>
                 </div>
 
-            <% } else { %>
+            </c:when>
+            <c:otherwise>
 
                 <p class="text-muted">
-                    Showing <%= reservations.size() %>
+                    Showing ${fn:length(reservations)}
                     pending reservation requests.
                 </p>
 
                 <div class="vehicle-grid">
 
-                    <% for (Reservation reservation : reservations) { %>
+                    <c:forEach items="${reservations}" var="reservation">
 
                     <article class="card vehicle-card">
                         <div class="card-body">
 
                             <p class="eyebrow">
-                                RESERVATION #<%= reservation.getId() %>
+                                RESERVATION #${reservation.id}
                             </p>
 
                             <h2>
-                                <%= html(reservation.getVehicle().getBrand()) %>
-                                <%= html(reservation.getVehicle().getModel()) %>
+                                <c:out value="${reservation.vehicle.brand}"/>
+                                <c:out value="${reservation.vehicle.model}"/>
                             </h2>
 
                             <p>
                                 Customer:
                                 <strong>
-                                    <%= html(reservation.getCustomer().getFullName()) %>
+                                    <c:out value="${reservation.customer.fullName}"/>
                                 </strong>
                             </p>
 
                             <p>
                                 Pickup:
                                 <strong>
-                                    <%= reservation.getPickupDate()
-                                            .format(formatter) %>
+                                    ${reservation.pickupDate.format(requestScope.staffDateFormatter)}
                                 </strong>
                             </p>
 
                             <p>
                                 Return:
                                 <strong>
-                                    <%= reservation.getPlannedReturnDate()
-                                            .format(formatter) %>
+                                    ${reservation.plannedReturnDate.format(requestScope.staffDateFormatter)}
                                 </strong>
                             </p>
 
                             <p class="vehicle-price">
                                 <strong>
-                                    <%= reservation.getAgreedDailyRate()
-                                            .toPlainString() %> MAD
+                                    ${reservation.agreedDailyRate.toPlainString()} MAD
                                 </strong>
                                 / day
                             </p>
@@ -127,11 +101,11 @@ String notice = (String) request.getAttribute("staffNotice");
                             </p>
 
                             <form method="post"
-                                  action="<%= request.getContextPath() %>/agent/reservations">
+                                  action="${pageContext.request.contextPath}/agent/reservations">
 
                                 <input type="hidden"
                                        name="_csrf"
-                                       value="<%= WebSessionSecurity.csrfToken(request) %>">
+                                       value="<c:out value='${requestScope.navigationCsrfToken}'/>">
 
                                 <input type="hidden"
                                        name="action"
@@ -139,7 +113,7 @@ String notice = (String) request.getAttribute("staffNotice");
 
                                 <input type="hidden"
                                        name="reservationId"
-                                       value="<%= reservation.getId() %>">
+                                       value="${reservation.id}">
 
                                 <button class="btn btn-primary"
                                         type="submit">
@@ -150,11 +124,12 @@ String notice = (String) request.getAttribute("staffNotice");
                         </div>
                     </article>
 
-                    <% } %>
+                    </c:forEach>
 
                 </div>
 
-            <% } %>
+            </c:otherwise>
+            </c:choose>
 
         </div>
     </section>
