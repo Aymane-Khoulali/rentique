@@ -27,6 +27,7 @@ import ma.uir.awd.dao.PublishedDemandForecastDao;
 import ma.uir.awd.dao.PublishedDemandForecastDao.Published;
 import ma.uir.awd.dao.WeeklyRentalDemandDao;
 import ma.uir.awd.dao.WeeklyRentalDemandDao.DemandHistory;
+import ma.uir.awd.dao.WeeklyRentalDemandDao.Source;
 import ma.uir.awd.metier.service.ForecastPricingService;
 import ma.uir.awd.metier.service.ForecastPricingService.Policy;
 import ma.uir.awd.metier.service.ForecastRetraining;
@@ -115,6 +116,7 @@ public final class AdminForecastingServlet extends HttpServlet {
         request.setAttribute("minimumRentals", ForecastEligibility.MIN_RENTALS);
 
         try {
+            request.setAttribute("seededHistory", WeeklyRentalDemandDao.source() == Source.MYSQL_SEEDED_DEMO);
             DemandHistory history = WeeklyRentalDemandDao.extract(LocalDate.now());
             Set<Long> eligibleIds = ForecastEligibility.evaluate(history).stream()
                     .filter(CategoryResult::eligible)

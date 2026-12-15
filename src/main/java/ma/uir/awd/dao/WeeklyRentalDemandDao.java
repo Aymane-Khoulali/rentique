@@ -46,6 +46,28 @@ public final class WeeklyRentalDemandDao {
     private WeeklyRentalDemandDao() {
     }
 
+    public enum Source {
+        MYSQL_ACTUAL_RENTALS, MYSQL_SEEDED_DEMO
+    }
+
+    public static Source source() {
+        try (Session session = HibernateUtil.getSessionFactory().openSession()) {
+            Object marker = session.createNativeQuery("""
+                    SELECT metadata_value FROM schema_metadata
+                    WHERE metadata_key = 'rental_history_source'
+                    """).uniqueResult();
+            if (marker == null) {
+                return Source.MYSQL_ACTUAL_RENTALS;
+            }
+            Object schema = session.createNativeQuery("SELECT DATABASE()").uniqueResult();
+            if (!"SYNTHETIC_DEMO".equals(marker) || !(schema instanceof String name)
+                    || !name.matches("rentique_demo_[0-9a-f]{8}")) {
+                throw new IllegalStateException("Seeded rental history requires an isolated demo database");
+            }
+            return Source.MYSQL_SEEDED_DEMO;
+        }
+    }
+
     public static DemandHistory extract(LocalDate asOfDate) {
 
         if (asOfDate == null) {

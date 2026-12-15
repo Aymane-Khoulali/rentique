@@ -3,6 +3,11 @@ set -euo pipefail
 
 cd "$(dirname "$0")/.."
 
+if [[ $# -gt 1 || ( $# -eq 1 && "$1" != --seed-history ) ]]; then
+    echo "Usage: $0 [--seed-history]" >&2
+    exit 2
+fi
+
 if [[ ! -f docs/local-demo.md || ! -f pom.xml || -e .env ]]; then
     echo "Use a fresh Rentique clone with no .env for the isolated walkthrough." >&2
     exit 1
@@ -81,6 +86,29 @@ fixture_mysql "$demo_schema" <<'SQL'
 INSERT INTO agency_settings (vat_rate, late_fee_per_day, currency_code)
 VALUES (20.00, 100.00, 'MAD');
 SQL
+
+if [[ "${1:-}" == --seed-history ]]; then
+    python3 scripts/generate-demo-rental-history.py --schema "$demo_schema" > "$work/history.sql"
+    fixture_mysql --skip-force "$demo_schema" < "$work/history.sql"
+    fixture_mysql --table "$demo_schema" <<'SQL'
+SELECT c.name AS category, COUNT(*) AS starts, COUNT(DISTINCT DATE_SUB(
+    DATE(r.actual_pickup_at), INTERVAL WEEKDAY(r.actual_pickup_at) DAY
+)) AS complete_weeks
+FROM rentals r
+JOIN reservations b ON b.id = r.reservation_id
+JOIN vehicles v ON v.id = b.vehicle_id
+JOIN vehicle_categories c ON c.id = v.category_id
+GROUP BY c.id, c.name
+ORDER BY c.id;
+SQL
+    forecast_python="${RENTIQUE_FORECAST_PYTHON:-$PWD/.venv-ml/bin/python}"
+    if [[ -x "$forecast_python" ]]; then
+        export RENTIQUE_FORECAST_PYTHON="$(cd "$(dirname "$forecast_python")" && pwd)/$(basename "$forecast_python")"
+        export RENTIQUE_FORECAST_EVALUATOR="$PWD/ml/evaluate_real_demand.py"
+    else
+        echo "Set up the Python forecasting environment from docs/local-demo.md to enable browser retraining."
+    fi
+fi
 
 cat > "$work/demo.env" <<CONFIG
 DB_HOST=127.0.0.1

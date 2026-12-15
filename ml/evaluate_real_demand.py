@@ -15,14 +15,15 @@ REQUIRED_COLUMNS = {"week_start", "category_id", "category_name", "rental_starts
 MIN_WEEKS = 104
 MIN_RENTALS = 1000
 REAL_SOURCE = "MYSQL_ACTUAL_RENTALS"
+DEMO_SOURCE = "MYSQL_SEEDED_DEMO"
 
 
-def read_history(source):
+def read_history(source, training_source):
     data = pd.read_csv(source, dtype=str, keep_default_na=False)
     if set(data.columns) != REQUIRED_COLUMNS:
         raise ValueError("Expected the WeeklyDemandExport CSV columns")
-    if data.empty or not data["data_source"].eq(REAL_SOURCE).all():
-        raise ValueError("Expected nonempty MYSQL_ACTUAL_RENTALS history")
+    if data.empty or not data["data_source"].eq(training_source).all():
+        raise ValueError(f"Expected nonempty {training_source} history")
     if not data["category_id"].str.fullmatch(r"[1-9][0-9]*").all():
         raise ValueError("Invalid category ID")
     if not data["rental_starts"].str.fullmatch(r"[0-9]+").all():
@@ -56,8 +57,8 @@ def predictions(history, dates):
     }
 
 
-def evaluate(source):
-    data = read_history(source)
+def evaluate(source, training_source=REAL_SOURCE):
+    data = read_history(source, training_source)
     results = []
     last_week = data["week_start"].max()
 
@@ -105,7 +106,7 @@ def evaluate(source):
             ],
         })
 
-    return {"data_source": REAL_SOURCE, "horizon": HORIZON, "categories": results}
+    return {"data_source": training_source, "horizon": HORIZON, "categories": results}
 
 
 def publication_lines(report):
@@ -131,10 +132,11 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("source", nargs="?", type=Path, help="Export file. Defaults to stdin.")
     parser.add_argument("--publication-tsv", action="store_true", help=argparse.SUPPRESS)
+    parser.add_argument("--training-source", choices=(REAL_SOURCE, DEMO_SOURCE), default=REAL_SOURCE)
     args = parser.parse_args()
 
     try:
-        report = evaluate(args.source if args.source else sys.stdin)
+        report = evaluate(args.source if args.source else sys.stdin, args.training_source)
         if args.publication_tsv:
             print("\n".join(publication_lines(report)))
         else:

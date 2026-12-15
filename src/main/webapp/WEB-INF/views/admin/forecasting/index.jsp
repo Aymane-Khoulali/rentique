@@ -25,7 +25,11 @@
 
         <div class="forecasting-panels">
             <section class="card card-body" aria-labelledby="history-heading">
-                <h2 id="history-heading">Operational rental history</h2>
+                <h2 id="history-heading">${seededHistory ? 'Seeded rental history' : 'Operational rental history'}</h2>
+                <% if (Boolean.TRUE.equals(request.getAttribute("seededHistory"))) { %>
+                    <p><strong>SYNTHETIC DEMO DATABASE</strong>. Forecasts, evaluation metrics and pricing
+                       suggestions below use the generated rental history in this isolated database.</p>
+                <% } %>
                 <p><strong>${historyStatus}</strong></p>
                 <% if ("HISTORY_UNAVAILABLE".equals(request.getAttribute("historyStatus"))) { %>
                     <p>Rental history is temporarily unavailable.</p>
@@ -36,7 +40,7 @@
                        ${minimumRentals} fulfilled rental starts per category.
                        The first observed week is excluded from eligibility.</p>
                     <% if ("ELIGIBLE".equals(request.getAttribute("historyStatus"))) { %>
-                        <p>Production forecasts are pending training and validation.</p>
+                        <p>${seededHistory ? 'Seeded-data forecasts' : 'Production forecasts'} are pending training and validation.</p>
                     <% } %>
                 <% } %>
             </section>
