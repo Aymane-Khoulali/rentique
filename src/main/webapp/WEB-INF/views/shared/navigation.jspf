@@ -94,6 +94,11 @@
                     My Reservations
                 </a>
 
+                <a class="btn btn-outline"
+                   href="${pageContext.request.contextPath}/customer/invoices">
+                    My Invoices
+                </a>
+
             </nav:if>
 
             <nav:choose>
@@ -162,6 +167,10 @@
 
             <a href="${pageContext.request.contextPath}/customer/reservations">
                 My Reservations
+            </a>
+
+            <a href="${pageContext.request.contextPath}/customer/invoices">
+                My Invoices
             </a>
 
         </nav:if>

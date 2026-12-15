@@ -266,6 +266,24 @@ public final class HibernateInvoiceService
         }
     }
 
+    @Override
+    public List<Invoice> getCustomerInvoices(Long customerId) {
+        validateId(customerId, "Customer");
+
+        try (Session session = HibernateUtil.getSessionFactory().openSession()) {
+            return session.createQuery("""
+                    select i from Invoice i
+                    join fetch i.rental rental
+                    join fetch rental.reservation reservation
+                    join fetch reservation.vehicle
+                    where reservation.customer.id = :customerId
+                    order by i.issuedAt desc, i.id desc
+                    """, Invoice.class)
+                    .setParameter("customerId", customerId)
+                    .getResultList();
+        }
+    }
+
     private static int roundedUpDays(
             LocalDateTime start,
             LocalDateTime end
