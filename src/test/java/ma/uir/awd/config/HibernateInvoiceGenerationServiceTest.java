@@ -59,6 +59,7 @@ public final class HibernateInvoiceGenerationServiceTest {
         Long categoryId = null;
         Long vehicleId = null;
         Long customerId = null;
+        Long otherCustomerId = null;
         Long agentId = null;
         Long reservationId = null;
         Long rentalId = null;
@@ -150,6 +151,11 @@ public final class HibernateInvoiceGenerationServiceTest {
                             LocalDateTime.now()
                     );
                     session.persist(customer);
+                    User otherCustomer = new User(
+                            "Other Invoice Test Customer", "inv-other-" + suffix + "@example.invalid",
+                            "TEST_ONLY_NOT_A_REAL_PASSWORD_HASH", User.Role.CUSTOMER, LocalDateTime.now()
+                    );
+                    session.persist(otherCustomer);
 
                     User agent = new User(
                             "Invoice Test Agent",
@@ -167,6 +173,7 @@ public final class HibernateInvoiceGenerationServiceTest {
                     vehicleId = vehicle.getId();
                     equipmentId = equipment.getId();
                     customerId = customer.getId();
+                    otherCustomerId = otherCustomer.getId();
                     agentId = agent.getId();
 
                     tx.commit();
@@ -464,6 +471,16 @@ public final class HibernateInvoiceGenerationServiceTest {
             passed++;
             System.out.println("PASS: Customer invoice history");
 
+            List<Invoice> customerInvoices = invoices.getCustomerInvoices(customerId);
+            require(customerInvoices.size() == 1 && invoiceId.equals(customerInvoices.get(0).getId()),
+                    "Customer should see the issued invoice");
+            require("Corolla".equals(customerInvoices.get(0).getRental().getReservation().getVehicle().getModel()),
+                    "Invoice vehicle details should be available after closing the Hibernate session");
+            require(invoices.getCustomerInvoices(otherCustomerId).isEmpty(),
+                    "A different customer must not see the issued invoice");
+            passed++;
+            System.out.println("PASS: Customer invoice details and ownership");
+
             boolean duplicateRejected = false;
             try {
                 invoices.generateInvoice(rentalId);
@@ -476,8 +493,8 @@ public final class HibernateInvoiceGenerationServiceTest {
             passed++;
             System.out.println("PASS: Duplicate invoice rejected");
 
-            require(passed == 16,
-                    "Expected 16 checks; found " + passed);
+            require(passed == 17,
+                    "Expected 17 checks; found " + passed);
 
         } finally {
             try {
@@ -496,6 +513,7 @@ public final class HibernateInvoiceGenerationServiceTest {
                             delete(session, "equipment", equipmentId);
                             delete(session, "vehicles", vehicleId);
                             delete(session, "users", customerId);
+                            delete(session, "users", otherCustomerId);
                             delete(session, "users", agentId);
                             delete(session, "vehicle_categories", categoryId);
 
