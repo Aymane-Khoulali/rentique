@@ -6,13 +6,11 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.function.Consumer;
 
-import ma.uir.awd.model.RealDemandForecastJob.Result;
+import ma.uir.awd.metier.service.IForecastMetier.RetrainingState;
+import ma.uir.awd.metier.service.IForecastMetier.RetrainingStatus;
+import ma.uir.awd.metier.service.impl.RealDemandForecastJob.Result;
 
 public final class ForecastRetraining implements AutoCloseable {
-
-    public enum State { IDLE, RUNNING, READY, INSUFFICIENT_DATA, FAILED }
-
-    public record Status(State state, Instant updatedAt, int evaluated, int published) {}
 
     private final Callable<Result> train;
     private final Consumer<Exception> logFailure;
@@ -21,22 +19,22 @@ public final class ForecastRetraining implements AutoCloseable {
         thread.setDaemon(true);
         return thread;
     });
-    private volatile Status status = new Status(State.IDLE, null, 0, 0);
+    private volatile RetrainingStatus status = new RetrainingStatus(RetrainingState.IDLE, null, 0, 0);
 
     public ForecastRetraining(Callable<Result> train, Consumer<Exception> logFailure) {
         this.train = train;
         this.logFailure = logFailure;
     }
 
-    public Status status() {
+    public RetrainingStatus status() {
         return status;
     }
 
     public synchronized boolean request() {
-        if (status.state() == State.RUNNING || worker.isShutdown()) {
+        if (status.state() == RetrainingState.RUNNING || worker.isShutdown()) {
             return false;
         }
-        status = new Status(State.RUNNING, Instant.now(), 0, 0);
+        status = new RetrainingStatus(RetrainingState.RUNNING, Instant.now(), 0, 0);
         worker.execute(this::run);
         return true;
     }
@@ -44,10 +42,10 @@ public final class ForecastRetraining implements AutoCloseable {
     private void run() {
         try {
             Result result = train.call();
-            State state = result.evaluated() == 0 ? State.INSUFFICIENT_DATA : State.READY;
-            status = new Status(state, Instant.now(), result.evaluated(), result.published());
+            RetrainingState state = result.evaluated() == 0 ? RetrainingState.INSUFFICIENT_DATA : RetrainingState.READY;
+            status = new RetrainingStatus(state, Instant.now(), result.evaluated(), result.published());
         } catch (Exception failure) {
-            status = new Status(State.FAILED, Instant.now(), 0, 0);
+            status = new RetrainingStatus(RetrainingState.FAILED, Instant.now(), 0, 0);
             if (failure instanceof InterruptedException) {
                 Thread.currentThread().interrupt();
             }

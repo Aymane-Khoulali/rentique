@@ -4,8 +4,8 @@ import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
 
-import ma.uir.awd.metier.service.ForecastRetraining.State;
-import ma.uir.awd.model.RealDemandForecastJob.Result;
+import ma.uir.awd.metier.service.IForecastMetier.RetrainingState;
+import ma.uir.awd.metier.service.impl.RealDemandForecastJob.Result;
 
 public final class ForecastRetrainingTest {
 
@@ -24,14 +24,14 @@ public final class ForecastRetrainingTest {
         }, exception -> {})) {
             require(training.request(), "First request starts");
             require(started.await(5, TimeUnit.SECONDS), "Background worker starts");
-            require(training.status().state() == State.RUNNING, "In-progress state visible");
+            require(training.status().state() == RetrainingState.RUNNING, "In-progress state visible");
             require(!training.request(), "Concurrent request is rejected");
             finish.countDown();
-            await(training, State.READY);
+            await(training, RetrainingState.READY);
             require(training.status().evaluated() == 2 && training.status().published() == 1,
                     "Successful counts are visible");
             require(training.request(), "A fresh request starts after completion");
-            await(training, State.INSUFFICIENT_DATA);
+            await(training, RetrainingState.INSUFFICIENT_DATA);
         }
 
         CountDownLatch logged = new CountDownLatch(1);
@@ -39,15 +39,15 @@ public final class ForecastRetrainingTest {
             throw new IllegalStateException("Fixture failure");
         }, failure -> logged.countDown())) {
             require(training.request(), "Failing task starts");
-            await(training, State.FAILED);
+            await(training, RetrainingState.FAILED);
             require(logged.await(5, TimeUnit.SECONDS), "Error is reported to the deployment log");
         }
         System.out.println("Forecast retraining: background execution, duplicate guard and outcomes passed");
     }
 
-    private static void await(ForecastRetraining training, State expected) throws InterruptedException {
+    private static void await(ForecastRetraining training, RetrainingState expected) throws InterruptedException {
         long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(5);
-        while (training.status().state() == State.RUNNING && System.nanoTime() < deadline) {
+        while (training.status().state() == RetrainingState.RUNNING && System.nanoTime() < deadline) {
             Thread.sleep(10);
         }
         require(training.status().state() == expected, "Expected " + expected + ", got " + training.status());

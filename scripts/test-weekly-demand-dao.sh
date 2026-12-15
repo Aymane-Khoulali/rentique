@@ -102,7 +102,7 @@ test_publication() {
     DB_HOST=127.0.0.1 DB_PORT="$fixture_port" DB_NAME=rentique_forecast_fixture \
         DB_USER=forecast_reader DB_PASSWORD="$fixture_password" \
         java -cp "target/classes:$(cat target/weekly-demand-classpath.txt)" \
-            ma.uir.awd.model.RealDemandForecastJob "${RENTIQUE_FORECAST_PYTHON:-.venv-ml/bin/python}"
+            ma.uir.awd.metier.service.impl.RealDemandForecastJob "${RENTIQUE_FORECAST_PYTHON:-.venv-ml/bin/python}"
 }
 assert_count() {
     local expected="$1" query="$2" result

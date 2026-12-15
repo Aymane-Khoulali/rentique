@@ -7,6 +7,8 @@ import java.util.List;
 import ma.uir.awd.dao.WeeklyRentalDemandDao.DemandHistory;
 import ma.uir.awd.dao.WeeklyRentalDemandDao.WeeklyDemand;
 
+import ma.uir.awd.metier.service.ForecastEligibility;
+
 public final class ForecastEligibilityTest {
 
     private static final LocalDate FIRST_MONDAY =
