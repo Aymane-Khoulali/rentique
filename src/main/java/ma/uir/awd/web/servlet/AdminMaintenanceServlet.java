@@ -85,6 +85,12 @@ public final class AdminMaintenanceServlet extends HttpServlet {
             request.setAttribute(
                     "maintenanceRecords", maintenanceRecords);
             request.setAttribute("corrections", corrections);
+            request.setAttribute("planned", maintenanceRecords.stream()
+                    .filter(record -> record.getStatus() == Maintenance.Status.PLANNED).count());
+            request.setAttribute("completed", maintenanceRecords.stream()
+                    .filter(record -> record.getStatus() == Maintenance.Status.COMPLETED).count());
+            request.setAttribute("cancelled", maintenanceRecords.stream()
+                    .filter(record -> record.getStatus() == Maintenance.Status.CANCELLED).count());
         }
 
         request.getRequestDispatcher(
@@ -136,7 +142,7 @@ public final class AdminMaintenanceServlet extends HttpServlet {
                     Vehicle.class)
                     .list();
 
-            request.setAttribute("vehicles", vehicles);
+            request.setAttribute("vehicles", vehicles.stream().filter(Vehicle::isActive).toList());
 
         } catch (IllegalArgumentException invalid) {
             response.sendError(

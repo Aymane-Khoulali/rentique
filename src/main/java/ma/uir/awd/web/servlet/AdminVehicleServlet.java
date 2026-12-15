@@ -127,6 +127,11 @@ public final class AdminVehicleServlet extends HttpServlet {
                     .list();
 
             request.setAttribute("categories", categories);
+            Vehicle selectedVehicle = (Vehicle) request.getAttribute("vehicle");
+            request.setAttribute("hasSelectedCategory", selectedVehicle != null && categories.stream().anyMatch(
+                    category -> category.getId().equals(selectedVehicle.getCategory().getId())));
+            request.setAttribute("fuelTypes", Vehicle.FuelType.values());
+            request.setAttribute("gearboxes", Vehicle.Gearbox.values());
 
         } catch (IllegalArgumentException invalidId) {
             response.sendError(

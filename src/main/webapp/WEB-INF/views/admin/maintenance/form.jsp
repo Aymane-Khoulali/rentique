@@ -1,52 +1,13 @@
 <%@ page contentType="text/html; charset=UTF-8" pageEncoding="UTF-8" %>
-<%@ page import="java.util.List" %>
-<%@ page import="java.util.Collections" %>
-<%@ page import="ma.uir.awd.entity.Maintenance" %>
-<%@ page import="ma.uir.awd.entity.Vehicle" %>
-<%@ page import="ma.uir.awd.web.security.WebSessionSecurity" %>
+<%@ taglib prefix="c" uri="http://java.sun.com/jsp/jstl/core" %>
+<%@ taglib prefix="fn" uri="http://java.sun.com/jsp/jstl/functions" %>
 
-<%!
-    private String escapeHtml(Object value) {
-        if (value == null) return "";
-        return String.valueOf(value)
-                .replace("&", "&amp;")
-                .replace("<", "&lt;")
-                .replace(">", "&gt;")
-                .replace("\"", "&quot;")
-                .replace("'", "&#39;");
-    }
-%>
-
-<%
-    Maintenance record =
-            (Maintenance) request.getAttribute("maintenance");
-
-    boolean editing = record != null;
-
-    List<Vehicle> vehicles =
-            (List<Vehicle>) request.getAttribute("vehicles");
-
-    if (vehicles == null) {
-        vehicles = Collections.emptyList();
-    }
-
-    String context = request.getContextPath();
-    String csrf = WebSessionSecurity.csrfToken(request);
-
-    String heading = editing
-            ? "Edit Planned Maintenance"
-            : "Schedule Maintenance";
-
-    String action = editing ? "update" : "schedule";
-
-    String startValue = editing
-            ? record.getStartDate().toString()
-            : "";
-
-    String endValue = editing
-            ? record.getEndDate().toString()
-            : "";
-%>
+<c:set var="record" value="${maintenance}"/>
+<c:set var="editing" value="${not empty record}"/>
+<c:set var="heading" value="${editing ? 'Edit Planned Maintenance' : 'Schedule Maintenance'}"/>
+<c:set var="action" value="${editing ? 'update' : 'schedule'}"/>
+<c:set var="startValue" value="${record.startDate}"/>
+<c:set var="endValue" value="${record.endDate}"/>
 
 <jsp:include page="/WEB-INF/views/shared/header.jsp">
     <jsp:param name="pageTitle"
@@ -62,20 +23,20 @@
             <nav class="details-breadcrumb"
                  aria-label="Breadcrumb">
 
-                <a href="<%= escapeHtml(context) %>/">
+                <a href="${pageContext.request.contextPath}/">
                     Home
                 </a>
 
                 <span aria-hidden="true">/</span>
 
-                <a href="<%= escapeHtml(context) %>/admin/maintenance">
+                <a href="${pageContext.request.contextPath}/admin/maintenance">
                     Maintenance
                 </a>
 
                 <span aria-hidden="true">/</span>
 
                 <span aria-current="page">
-                    <%= escapeHtml(heading) %>
+                    <c:out value="${heading}"/>
                 </span>
             </nav>
 
@@ -84,13 +45,11 @@
                     <p class="eyebrow">FLEET ADMINISTRATION</p>
 
                     <h1 class="page-title">
-                        <%= escapeHtml(heading) %>
+                        <c:out value="${heading}"/>
                     </h1>
 
                     <p class="text-muted">
-                        <%= editing
-                                ? "Update the details of a planned maintenance appointment."
-                                : "Schedule maintenance while respecting existing reservations and rentals." %>
+                        ${editing ? 'Update the details of a planned maintenance appointment.' : 'Schedule maintenance while respecting existing reservations and rentals.'}
                     </p>
                 </div>
             </div>
@@ -103,21 +62,21 @@
                         <h2>Maintenance Information</h2>
 
                         <form method="post"
-                              action="<%= escapeHtml(context) %>/admin/maintenance">
+                              action="${pageContext.request.contextPath}/admin/maintenance">
 
                             <input type="hidden"
                                    name="_csrf"
-                                   value="<%= escapeHtml(csrf) %>">
+                                   value="<c:out value="${requestScope.navigationCsrfToken}"/>">
 
                             <input type="hidden"
                                    name="action"
-                                   value="<%= action %>">
+                                   value="${action}">
 
-                            <% if (editing) { %>
+                            <c:choose><c:when test="${editing}">
                                 <input type="hidden"
                                        name="maintenanceId"
-                                       value="<%= record.getId() %>">
-                            <% } %>
+                                       value="${record.id}">
+                            </c:when></c:choose>
 
                             <div class="admin-form-grid">
 
@@ -127,18 +86,11 @@
                                         Vehicle
                                     </label>
 
-                                    <% if (editing) { %>
+                                    <c:choose><c:when test="${editing}">
 
                                         <input class="form-control"
                                                type="text"
-                                               value="<%= escapeHtml(
-                                                   record.getVehicle().getBrand()
-                                                   + " "
-                                                   + record.getVehicle().getModel()
-                                                   + " (#"
-                                                   + record.getVehicle().getId()
-                                                   + ")"
-                                               ) %>"
+                                               value="<c:out value="${record.vehicle.brand.concat(' ').concat(record.vehicle.model).concat(' (#').concat(record.vehicle.id.toString()).concat(')')}"/>"
                                                readonly>
 
                                         <p class="admin-field-hint">
@@ -146,7 +98,7 @@
                                             be changed during editing.
                                         </p>
 
-                                    <% } else { %>
+                                    </c:when><c:otherwise>
 
                                         <select class="form-control"
                                                 id="vehicleId"
@@ -157,23 +109,23 @@
                                                 Select Vehicle
                                             </option>
 
-                                            <% for (Vehicle vehicle : vehicles) { %>
-                                                <% if (vehicle.isActive()) { %>
+                                            <c:forEach items="${vehicles}" var="vehicle">
+                                                <c:choose><c:when test="${vehicle.active}">
 
-                                                    <option value="<%= vehicle.getId() %>">
-                                                        <%= escapeHtml(vehicle.getBrand()) %>
-                                                        <%= escapeHtml(vehicle.getModel()) %>
+                                                    <option value="${vehicle.id}">
+                                                        <c:out value="${vehicle.brand}"/>
+                                                        <c:out value="${vehicle.model}"/>
                                                         —
-                                                        <%= escapeHtml(vehicle.getLicensePlate()) %>
-                                                        (#<%= vehicle.getId() %>)
+                                                        <c:out value="${vehicle.licensePlate}"/>
+                                                        (#${vehicle.id})
                                                     </option>
 
-                                                <% } %>
-                                            <% } %>
+                                                </c:when></c:choose>
+                                            </c:forEach>
 
                                         </select>
 
-                                    <% } %>
+                                    </c:otherwise></c:choose>
                                 </div>
 
                                 <div class="form-group">
@@ -188,9 +140,7 @@
                                            type="text"
                                            maxlength="100"
                                            placeholder="e.g. Oil change"
-                                           value="<%= editing
-                                               ? escapeHtml(record.getType())
-                                               : "" %>"
+                                           value="<c:out value="${editing ? record.type : ''}"/>"
                                            required>
                                 </div>
 
@@ -205,7 +155,7 @@
                                            name="startDate"
                                            type="datetime-local"
                                            step="60"
-                                           value="<%= escapeHtml(startValue) %>"
+                                           value="<c:out value="${startValue}"/>"
                                            required>
                                 </div>
 
@@ -220,7 +170,7 @@
                                            name="endDate"
                                            type="datetime-local"
                                            step="60"
-                                           value="<%= escapeHtml(endValue) %>"
+                                           value="<c:out value="${endValue}"/>"
                                            required>
                                 </div>
 
@@ -237,9 +187,7 @@
                                            min="0"
                                            max="99999999.99"
                                            step="0.01"
-                                           value="<%= editing
-                                               ? escapeHtml(record.getCost())
-                                               : "0.00" %>"
+                                           value="<c:out value="${editing ? record.cost : '0.00'}"/>"
                                            required>
                                 </div>
 
@@ -255,9 +203,7 @@
                                            type="number"
                                            min="0"
                                            step="1"
-                                           value="<%= editing
-                                               ? record.getMileage()
-                                               : 0 %>"
+                                           value="${editing ? record.mileage : 0}"
                                            required>
                                 </div>
 
@@ -273,26 +219,19 @@
                                           id="notes"
                                           name="notes"
                                           rows="4"
-                                          placeholder="Describe the planned work..."><%= editing
-                                              ? escapeHtml(record.getNotes())
-                                              : "" %></textarea>
+                                          placeholder="Describe the planned work..."><c:out value="${editing ? record.notes : ''}"/></textarea>
                             </div>
 
                             <div class="admin-form-actions">
 
                                 <button class="btn btn-primary"
                                         type="submit"
-                                        <%= !editing && vehicles.stream()
-                                            .noneMatch(Vehicle::isActive)
-                                            ? "disabled"
-                                            : "" %>>
-                                    <%= editing
-                                            ? "Save Maintenance Changes"
-                                            : "Schedule Maintenance" %>
+                                        ${not editing and empty vehicles ? 'disabled' : ''}>
+                                    ${editing ? 'Save Maintenance Changes' : 'Schedule Maintenance'}
                                 </button>
 
                                 <a class="btn btn-outline"
-                                   href="<%= escapeHtml(context) %>/admin/maintenance">
+                                   href="${pageContext.request.contextPath}/admin/maintenance">
                                     Back to Maintenance
                                 </a>
 
@@ -324,19 +263,19 @@
                             administrator-approved correction.
                         </p>
 
-                        <% if (editing) { %>
+                        <c:choose><c:when test="${editing}">
 
                             <p>
                                 <strong>Maintenance ID:</strong>
-                                #<%= record.getId() %>
+                                #${record.id}
                             </p>
 
                             <p>
                                 <strong>Status:</strong>
-                                <%= escapeHtml(record.getStatus()) %>
+                                <c:out value="${record.status}"/>
                             </p>
 
-                        <% } %>
+                        </c:when></c:choose>
 
                     </div>
                 </aside>

@@ -1,50 +1,9 @@
 <%@ page contentType="text/html; charset=UTF-8" pageEncoding="UTF-8" %>
-<%@ page import="java.util.List" %>
-<%@ page import="java.util.Collections" %>
-<%@ page import="ma.uir.awd.entity.Maintenance" %>
-<%@ page import="ma.uir.awd.entity.MaintenanceCorrection" %>
-<%@ page import="ma.uir.awd.web.security.WebSessionSecurity" %>
+<%@ taglib prefix="c" uri="http://java.sun.com/jsp/jstl/core" %>
+<%@ taglib prefix="fn" uri="http://java.sun.com/jsp/jstl/functions" %>
 
-<%!
-    private String escapeHtml(Object value) {
-        if (value == null) return "";
-        return String.valueOf(value)
-                .replace("&", "&amp;")
-                .replace("<", "&lt;")
-                .replace(">", "&gt;")
-                .replace("\"", "&quot;")
-                .replace("'", "&#39;");
-    }
-%>
-
-<%
-    List<Maintenance> records =
-            (List<Maintenance>) request.getAttribute("maintenanceRecords");
-
-    List<MaintenanceCorrection> corrections =
-            (List<MaintenanceCorrection>) request.getAttribute("corrections");
-
-    if (records == null) records = Collections.emptyList();
-    if (corrections == null) corrections = Collections.emptyList();
-
-    String context = request.getContextPath();
-    String csrf = WebSessionSecurity.csrfToken(request);
-
-    String notice = (String) request.getAttribute("maintenanceNotice");
-    String error = (String) request.getAttribute("maintenanceError");
-
-    long planned = records.stream()
-            .filter(m -> m.getStatus() == Maintenance.Status.PLANNED)
-            .count();
-
-    long completed = records.stream()
-            .filter(m -> m.getStatus() == Maintenance.Status.COMPLETED)
-            .count();
-
-    long cancelled = records.stream()
-            .filter(m -> m.getStatus() == Maintenance.Status.CANCELLED)
-            .count();
-%>
+<c:set var="notice" value="${maintenanceNotice}"/>
+<c:set var="error" value="${maintenanceError}"/>
 
 <jsp:include page="/WEB-INF/views/shared/header.jsp">
     <jsp:param name="pageTitle" value="Maintenance Management | Rentique" />
@@ -67,51 +26,51 @@
                 </div>
 
                 <a class="btn btn-primary"
-                   href="<%= escapeHtml(context) %>/admin/maintenance?view=form">
+                   href="${pageContext.request.contextPath}/admin/maintenance?view=form">
                     + Schedule Maintenance
                 </a>
             </div>
 
-            <% if (notice != null) { %>
+            <c:choose><c:when test="${not empty notice}">
                 <div class="card admin-form-feedback"
                      role="status"
                      style="padding:1rem; margin-bottom:1rem;">
-                    <%= escapeHtml(notice) %>
+                    <c:out value="${notice}"/>
                 </div>
-            <% } %>
+            </c:when></c:choose>
 
-            <% if (error != null) { %>
+            <c:choose><c:when test="${not empty error}">
                 <div class="card admin-form-feedback"
                      role="alert"
                      style="padding:1rem; margin-bottom:1rem;">
                     <strong>Action rejected:</strong>
-                    <%= escapeHtml(error) %>
+                    <c:out value="${error}"/>
                 </div>
-            <% } %>
+            </c:when></c:choose>
 
             <div class="admin-summary-grid">
 
                 <div class="card admin-summary-card">
                     <span>Maintenance Records</span>
-                    <strong><%= records.size() %></strong>
+                    <strong>${fn:length(maintenanceRecords)}</strong>
                     <p>Recent maintenance history</p>
                 </div>
 
                 <div class="card admin-summary-card">
                     <span>Planned</span>
-                    <strong><%= planned %></strong>
+                    <strong>${planned}</strong>
                     <p>Scheduled maintenance</p>
                 </div>
 
                 <div class="card admin-summary-card">
                     <span>Completed</span>
-                    <strong><%= completed %></strong>
+                    <strong>${completed}</strong>
                     <p>Finished maintenance</p>
                 </div>
 
                 <div class="card admin-summary-card">
                     <span>Cancelled</span>
-                    <strong><%= cancelled %></strong>
+                    <strong>${cancelled}</strong>
                     <p>Cancelled appointments</p>
                 </div>
 
@@ -148,86 +107,79 @@
 
                         <tbody>
 
-                            <% if (records.isEmpty()) { %>
+                            <c:choose><c:when test="${empty maintenanceRecords}">
                                 <tr>
                                     <td colspan="6">
                                         No maintenance records yet.
                                     </td>
                                 </tr>
-                            <% } %>
+                            </c:when></c:choose>
 
-                            <% for (Maintenance record : records) { %>
+                            <c:forEach items="${maintenanceRecords}" var="record">
 
                                 <tr>
                                     <td>
                                         <strong>
-                                            <%= escapeHtml(record.getVehicle().getBrand()) %>
-                                            <%= escapeHtml(record.getVehicle().getModel()) %>
+                                            <c:out value="${record.vehicle.brand}"/>
+                                            <c:out value="${record.vehicle.model}"/>
                                         </strong>
                                         <div class="text-muted">
-                                            Vehicle #<%= record.getVehicle().getId() %>
+                                            Vehicle #${record.vehicle.id}
                                         </div>
                                     </td>
 
                                     <td>
                                         <strong>
-                                            <%= escapeHtml(record.getType()) %>
+                                            <c:out value="${record.type}"/>
                                         </strong>
                                         <div class="text-muted">
-                                            Record #<%= record.getId() %>
-                                            · <%= record.getMileage() %> km
+                                            Record #${record.id}
+                                            · ${record.mileage} km
                                         </div>
-                                        <% if (record.getNotes() != null) { %>
+                                        <c:choose><c:when test="${not empty record.notes}">
                                             <div class="text-muted">
-                                                <%= escapeHtml(record.getNotes()) %>
+                                                <c:out value="${record.notes}"/>
                                             </div>
-                                        <% } %>
+                                        </c:when></c:choose>
                                     </td>
 
                                     <td>
                                         <div>
-                                            <%= escapeHtml(record.getStartDate()) %>
+                                            <c:out value="${record.startDate}"/>
                                         </div>
                                         <div class="text-muted">
-                                            to <%= escapeHtml(record.getEndDate()) %>
+                                            to <c:out value="${record.endDate}"/>
                                         </div>
                                     </td>
 
                                     <td>
-                                        <%= escapeHtml(record.getCost()) %> MAD
+                                        <c:out value="${record.cost}"/> MAD
                                     </td>
 
                                     <td>
-                                        <%
-                                            String badgeClass =
-                                                record.getStatus() == Maintenance.Status.COMPLETED
-                                                    ? "status-success"
-                                                    : record.getStatus() == Maintenance.Status.CANCELLED
-                                                        ? "status-error"
-                                                        : "status-neutral";
-                                        %>
-                                        <span class="status-badge <%= badgeClass %>">
-                                            <%= escapeHtml(record.getStatus()) %>
+                                        <c:set var="badgeClass" value="${record.status.name() eq 'COMPLETED' ? 'status-success' : record.status.name() eq 'CANCELLED' ? 'status-error' : 'status-neutral'}"/>
+                                        <span class="status-badge ${badgeClass}">
+                                            <c:out value="${record.status}"/>
                                         </span>
                                     </td>
 
                                     <td>
 
-                                        <% if (record.getStatus() == Maintenance.Status.PLANNED) { %>
+                                        <c:choose><c:when test="${record.status.name() eq 'PLANNED'}">
 
                                             <a class="btn btn-outline"
-                                               href="<%= escapeHtml(context) %>/admin/maintenance?view=form&amp;id=<%= record.getId() %>">
+                                               href="${pageContext.request.contextPath}/admin/maintenance?view=form&amp;id=${record.id}">
                                                 Edit
                                             </a>
 
                                             <form method="post"
-                                                  action="<%= escapeHtml(context) %>/admin/maintenance"
+                                                  action="${pageContext.request.contextPath}/admin/maintenance"
                                                   style="display:inline-block;">
 
                                                 <input type="hidden" name="_csrf"
-                                                       value="<%= escapeHtml(csrf) %>">
+                                                       value="<c:out value="${requestScope.navigationCsrfToken}"/>">
                                                 <input type="hidden" name="maintenanceId"
-                                                       value="<%= record.getId() %>">
+                                                       value="${record.id}">
                                                 <input type="hidden" name="action"
                                                        value="complete">
 
@@ -238,13 +190,13 @@
                                             </form>
 
                                             <form method="post"
-                                                  action="<%= escapeHtml(context) %>/admin/maintenance"
+                                                  action="${pageContext.request.contextPath}/admin/maintenance"
                                                   style="display:inline-block;">
 
                                                 <input type="hidden" name="_csrf"
-                                                       value="<%= escapeHtml(csrf) %>">
+                                                       value="<c:out value="${requestScope.navigationCsrfToken}"/>">
                                                 <input type="hidden" name="maintenanceId"
-                                                       value="<%= record.getId() %>">
+                                                       value="${record.id}">
                                                 <input type="hidden" name="action"
                                                        value="cancel">
 
@@ -254,7 +206,7 @@
                                                 </button>
                                             </form>
 
-                                        <% } else if (record.getStatus() == Maintenance.Status.COMPLETED) { %>
+                                        </c:when><c:when test="${record.status.name() eq 'COMPLETED'}">
 
                                             <details>
                                                 <summary class="btn btn-outline">
@@ -262,15 +214,15 @@
                                                 </summary>
 
                                                 <form method="post"
-                                                      action="<%= escapeHtml(context) %>/admin/maintenance"
+                                                      action="${pageContext.request.contextPath}/admin/maintenance"
                                                       style="margin-top:1rem; min-width:220px;">
 
                                                     <input type="hidden" name="_csrf"
-                                                           value="<%= escapeHtml(csrf) %>">
+                                                           value="<c:out value="${requestScope.navigationCsrfToken}"/>">
                                                     <input type="hidden" name="action"
                                                            value="correct">
                                                     <input type="hidden" name="maintenanceId"
-                                                           value="<%= record.getId() %>">
+                                                           value="${record.id}">
 
                                                     <div class="form-group">
                                                         <label class="form-label">
@@ -313,15 +265,15 @@
                                                 </form>
                                             </details>
 
-                                        <% } else { %>
+                                        </c:when><c:otherwise>
                                             <span class="text-muted">
                                                 No actions available
                                             </span>
-                                        <% } %>
+                                        </c:otherwise></c:choose>
                                     </td>
                                 </tr>
 
-                            <% } %>
+                            </c:forEach>
 
                         </tbody>
                     </table>
@@ -355,39 +307,39 @@
                         </thead>
 
                         <tbody>
-                            <% if (corrections.isEmpty()) { %>
+                            <c:choose><c:when test="${empty corrections}">
                                 <tr>
                                     <td colspan="7">
                                         No correction audit entries.
                                     </td>
                                 </tr>
-                            <% } %>
+                            </c:when></c:choose>
 
-                            <% for (MaintenanceCorrection correction : corrections) { %>
+                            <c:forEach items="${corrections}" var="correction">
                                 <tr>
                                     <td>
-                                        #<%= correction.getMaintenance().getId() %>
+                                        #${correction.maintenance.id}
                                     </td>
                                     <td>
-                                        <%= escapeHtml(correction.getFieldName()) %>
+                                        <c:out value="${correction.fieldName}"/>
                                     </td>
                                     <td>
-                                        <%= escapeHtml(correction.getOldValue()) %>
+                                        <c:out value="${correction.oldValue}"/>
                                     </td>
                                     <td>
-                                        <%= escapeHtml(correction.getNewValue()) %>
+                                        <c:out value="${correction.newValue}"/>
                                     </td>
                                     <td>
-                                        <%= escapeHtml(correction.getReason()) %>
+                                        <c:out value="${correction.reason}"/>
                                     </td>
                                     <td>
-                                        <%= escapeHtml(correction.getApprovedByUser().getFullName()) %>
+                                        <c:out value="${correction.approvedByUser.fullName}"/>
                                     </td>
                                     <td>
-                                        <%= escapeHtml(correction.getCorrectedAt()) %>
+                                        <c:out value="${correction.correctedAt}"/>
                                     </td>
                                 </tr>
-                            <% } %>
+                            </c:forEach>
                         </tbody>
                     </table>
                 </div>

@@ -1,39 +1,9 @@
 <%@ page contentType="text/html; charset=UTF-8" pageEncoding="UTF-8" %>
-<%@ page import="java.util.List" %>
-<%@ page import="ma.uir.awd.entity.Vehicle" %>
-<%@ page import="ma.uir.awd.web.security.WebSessionSecurity" %>
+<%@ taglib prefix="c" uri="http://java.sun.com/jsp/jstl/core" %>
+<%@ taglib prefix="fn" uri="http://java.sun.com/jsp/jstl/functions" %>
 
-<%!
-    private String escapeHtml(Object value) {
-        if (value == null) return "";
-        return String.valueOf(value)
-                .replace("&", "&amp;")
-                .replace("<", "&lt;")
-                .replace(">", "&gt;")
-                .replace("\"", "&quot;")
-                .replace("'", "&#39;");
-    }
-%>
-
-<%
-    List<Vehicle> vehicles =
-            (List<Vehicle>) request.getAttribute("vehicles");
-
-    if (vehicles == null) {
-        vehicles = java.util.Collections.emptyList();
-    }
-
-    Object vehicleCount = request.getAttribute("vehicleCount");
-    Object availableCount = request.getAttribute("availableCount");
-    Object rentedCount = request.getAttribute("rentedCount");
-    Object maintenanceCount = request.getAttribute("maintenanceCount");
-
-    String notice = (String) request.getAttribute("vehicleNotice");
-    String error = (String) request.getAttribute("vehicleError");
-
-    String context = request.getContextPath();
-    String csrf = WebSessionSecurity.csrfToken(request);
-%>
+<c:set var="notice" value="${vehicleNotice}"/>
+<c:set var="error" value="${vehicleError}"/>
 
 <jsp:include page="/WEB-INF/views/shared/header.jsp">
     <jsp:param name="pageTitle" value="Vehicle Management | Rentique" />
@@ -56,49 +26,49 @@
                 </div>
 
                 <a class="btn btn-primary"
-                   href="<%= escapeHtml(context) %>/admin/vehicles?view=form">
+                   href="${pageContext.request.contextPath}/admin/vehicles?view=form">
                     + Add Vehicle
                 </a>
             </div>
 
-            <% if (notice != null) { %>
+            <c:choose><c:when test="${not empty notice}">
                 <div class="card admin-form-feedback"
                      role="status" style="padding: 1rem; margin-bottom: 1rem;">
-                    <%= escapeHtml(notice) %>
+                    <c:out value="${notice}"/>
                 </div>
-            <% } %>
+            </c:when></c:choose>
 
-            <% if (error != null) { %>
+            <c:choose><c:when test="${not empty error}">
                 <div class="card admin-form-feedback"
                      role="alert" style="padding: 1rem; margin-bottom: 1rem;">
                     <strong>Action rejected:</strong>
-                    <%= escapeHtml(error) %>
+                    <c:out value="${error}"/>
                 </div>
-            <% } %>
+            </c:when></c:choose>
 
             <div class="admin-summary-grid">
 
                 <div class="card admin-summary-card">
                     <span>Total vehicles</span>
-                    <strong><%= escapeHtml(vehicleCount) %></strong>
+                    <strong><c:out value="${vehicleCount}"/></strong>
                     <p>Vehicles in the current listing</p>
                 </div>
 
                 <div class="card admin-summary-card">
                     <span>Available</span>
-                    <strong><%= escapeHtml(availableCount) %></strong>
+                    <strong><c:out value="${availableCount}"/></strong>
                     <p>Active, operationally available vehicles</p>
                 </div>
 
                 <div class="card admin-summary-card">
                     <span>Rented</span>
-                    <strong><%= escapeHtml(rentedCount) %></strong>
+                    <strong><c:out value="${rentedCount}"/></strong>
                     <p>Vehicles marked as rented</p>
                 </div>
 
                 <div class="card admin-summary-card">
                     <span>Maintenance</span>
-                    <strong><%= escapeHtml(maintenanceCount) %></strong>
+                    <strong><c:out value="${maintenanceCount}"/></strong>
                     <p>Vehicles marked in maintenance</p>
                 </div>
 
@@ -132,99 +102,90 @@
                         </thead>
 
                         <tbody>
-                            <% if (vehicles.isEmpty()) { %>
+                            <c:choose><c:when test="${empty vehicles}">
                                 <tr>
                                     <td colspan="7">
                                         No vehicles found.
                                         Create your first vehicle to get started.
                                     </td>
                                 </tr>
-                            <% } %>
+                            </c:when></c:choose>
 
-                            <% for (Vehicle vehicle : vehicles) { %>
+                            <c:forEach items="${vehicles}" var="vehicle">
                                 <tr>
                                     <td>
                                         <strong>
-                                            <%= escapeHtml(vehicle.getBrand()) %>
-                                            <%= escapeHtml(vehicle.getModel()) %>
+                                            <c:out value="${vehicle.brand}"/>
+                                            <c:out value="${vehicle.model}"/>
                                         </strong>
                                         <div class="text-muted">
-                                            <%= escapeHtml(vehicle.getFuelType()) %>
+                                            <c:out value="${vehicle.fuelType}"/>
                                             ·
-                                            <%= escapeHtml(vehicle.getGearbox()) %>
+                                            <c:out value="${vehicle.gearbox}"/>
                                         </div>
                                     </td>
 
                                     <td>
-                                        <%= escapeHtml(vehicle.getLicensePlate()) %>
+                                        <c:out value="${vehicle.licensePlate}"/>
                                     </td>
 
                                     <td>
-                                        <%= escapeHtml(vehicle.getCategory().getName()) %>
+                                        <c:out value="${vehicle.category.name}"/>
                                     </td>
 
                                     <td>
-                                        <%= escapeHtml(vehicle.getDailyRate()) %> MAD
+                                        <c:out value="${vehicle.dailyRate}"/> MAD
                                     </td>
 
                                     <td>
-                                        <%
-                                            String statusClass =
-                                                vehicle.getStatus() == Vehicle.Status.AVAILABLE
-                                                    ? "status-success"
-                                                    : vehicle.getStatus() == Vehicle.Status.MAINTENANCE
-                                                        ? "status-error"
-                                                        : "status-neutral";
-                                        %>
-                                        <span class="status-badge <%= statusClass %>">
-                                            <%= escapeHtml(vehicle.getStatus()) %>
+                                        <c:set var="statusClass" value="${vehicle.status.name() eq 'AVAILABLE' ? 'status-success' : vehicle.status.name() eq 'MAINTENANCE' ? 'status-error' : 'status-neutral'}"/>
+                                        <span class="status-badge ${statusClass}">
+                                            <c:out value="${vehicle.status}"/>
                                         </span>
                                     </td>
 
                                     <td>
-                                        <% if (vehicle.isActive()) { %>
+                                        <c:choose><c:when test="${vehicle.active}">
                                             <span class="status-badge status-success">
                                                 Active
                                             </span>
-                                        <% } else { %>
+                                        </c:when><c:otherwise>
                                             <span class="status-badge status-neutral">
                                                 Inactive
                                             </span>
-                                        <% } %>
+                                        </c:otherwise></c:choose>
                                     </td>
 
                                     <td>
                                         <a class="btn btn-outline"
-                                           href="<%= escapeHtml(context) %>/admin/vehicles?view=form&amp;id=<%= vehicle.getId() %>">
+                                           href="${pageContext.request.contextPath}/admin/vehicles?view=form&amp;id=${vehicle.id}">
                                             Edit
                                         </a>
 
                                         <form method="post"
-                                              action="<%= escapeHtml(context) %>/admin/vehicles"
+                                              action="${pageContext.request.contextPath}/admin/vehicles"
                                               style="display:inline-block; margin-top:0.5rem;">
 
                                             <input type="hidden"
                                                    name="_csrf"
-                                                   value="<%= escapeHtml(csrf) %>">
+                                                   value="<c:out value="${requestScope.navigationCsrfToken}"/>">
 
                                             <input type="hidden"
                                                    name="vehicleId"
-                                                   value="<%= vehicle.getId() %>">
+                                                   value="${vehicle.id}">
 
                                             <input type="hidden"
                                                    name="action"
-                                                   value="<%= vehicle.isActive() ? "deactivate" : "reactivate" %>">
+                                                   value="${vehicle.active ? 'deactivate' : 'reactivate'}">
 
                                             <button type="submit"
                                                     class="btn btn-outline">
-                                                <%= vehicle.isActive()
-                                                        ? "Deactivate"
-                                                        : "Reactivate" %>
+                                                ${vehicle.active ? 'Deactivate' : 'Reactivate'}
                                             </button>
                                         </form>
                                     </td>
                                 </tr>
-                            <% } %>
+                            </c:forEach>
                         </tbody>
                     </table>
                 </div>

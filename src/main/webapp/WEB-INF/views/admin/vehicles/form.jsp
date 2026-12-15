@@ -1,57 +1,12 @@
 <%@ page contentType="text/html; charset=UTF-8" pageEncoding="UTF-8" %>
-<%@ page import="java.util.List" %>
-<%@ page import="java.util.Collections" %>
-<%@ page import="ma.uir.awd.entity.Vehicle" %>
-<%@ page import="ma.uir.awd.entity.VehicleCategory" %>
-<%@ page import="ma.uir.awd.web.security.WebSessionSecurity" %>
+<%@ taglib prefix="c" uri="http://java.sun.com/jsp/jstl/core" %>
+<%@ taglib prefix="fn" uri="http://java.sun.com/jsp/jstl/functions" %>
 
-<%!
-    private String escapeHtml(Object value) {
-        if (value == null) return "";
-        return String.valueOf(value)
-                .replace("&", "&amp;")
-                .replace("<", "&lt;")
-                .replace(">", "&gt;")
-                .replace("\"", "&quot;")
-                .replace("'", "&#39;");
-    }
-
-    private String selected(Object actual, Object expected) {
-        return actual != null && actual.equals(expected)
-                ? "selected" : "";
-    }
-%>
-
-<%
-    Vehicle vehicle = (Vehicle) request.getAttribute("vehicle");
-    boolean editing = vehicle != null;
-
-    List<VehicleCategory> categories =
-            (List<VehicleCategory>) request.getAttribute("categories");
-
-    if (categories == null) {
-        categories = Collections.emptyList();
-    }
-
-    String context = request.getContextPath();
-    String csrf = WebSessionSecurity.csrfToken(request);
-
-    String pageHeading = editing ? "Edit Vehicle" : "Add Vehicle";
-    String buttonLabel = editing ? "Save Changes" : "Create Vehicle";
-    String action = editing ? "update" : "create";
-
-    Long selectedCategoryId = editing
-            ? vehicle.getCategory().getId()
-            : null;
-
-    boolean hasSelectedCategory = false;
-    for (VehicleCategory category : categories) {
-        if (category.getId().equals(selectedCategoryId)) {
-            hasSelectedCategory = true;
-            break;
-        }
-    }
-%>
+<c:set var="editing" value="${not empty vehicle}"/>
+<c:set var="pageHeading" value="${editing ? 'Edit Vehicle' : 'Add Vehicle'}"/>
+<c:set var="buttonLabel" value="${editing ? 'Save Changes' : 'Create Vehicle'}"/>
+<c:set var="action" value="${editing ? 'update' : 'create'}"/>
+<c:set var="selectedCategoryId" value="${editing ? vehicle.category.id : null}"/>
 
 <jsp:include page="/WEB-INF/views/shared/header.jsp">
     <jsp:param name="pageTitle" value="Vehicle Administration | Rentique" />
@@ -65,16 +20,16 @@
 
             <nav class="details-breadcrumb"
                  aria-label="Breadcrumb">
-                <a href="<%= escapeHtml(context) %>/">
+                <a href="${pageContext.request.contextPath}/">
                     Home
                 </a>
                 <span aria-hidden="true">/</span>
-                <a href="<%= escapeHtml(context) %>/admin/vehicles">
+                <a href="${pageContext.request.contextPath}/admin/vehicles">
                     Fleet Management
                 </a>
                 <span aria-hidden="true">/</span>
                 <span aria-current="page">
-                    <%= escapeHtml(pageHeading) %>
+                    <c:out value="${pageHeading}"/>
                 </span>
             </nav>
 
@@ -82,12 +37,10 @@
                 <div>
                     <p class="eyebrow">FLEET ADMINISTRATION</p>
                     <h1 class="page-title">
-                        <%= escapeHtml(pageHeading) %>
+                        <c:out value="${pageHeading}"/>
                     </h1>
                     <p class="text-muted">
-                        <%= editing
-                                ? "Update vehicle specifications and pricing."
-                                : "Register a new vehicle in the Rentique fleet." %>
+                        ${editing ? 'Update vehicle specifications and pricing.' : 'Register a new vehicle in the Rentique fleet.'}
                     </p>
                 </div>
             </div>
@@ -100,21 +53,21 @@
                         <h2>Vehicle Information</h2>
 
                         <form method="post"
-                              action="<%= escapeHtml(context) %>/admin/vehicles">
+                              action="${pageContext.request.contextPath}/admin/vehicles">
 
                             <input type="hidden"
                                    name="_csrf"
-                                   value="<%= escapeHtml(csrf) %>">
+                                   value="<c:out value="${requestScope.navigationCsrfToken}"/>">
 
                             <input type="hidden"
                                    name="action"
-                                   value="<%= action %>">
+                                   value="${action}">
 
-                            <% if (editing) { %>
+                            <c:choose><c:when test="${editing}">
                                 <input type="hidden"
                                        name="vehicleId"
-                                       value="<%= vehicle.getId() %>">
-                            <% } %>
+                                       value="${vehicle.id}">
+                            </c:when></c:choose>
 
                             <div class="admin-form-grid">
 
@@ -127,7 +80,7 @@
                                            name="brand"
                                            type="text"
                                            maxlength="100"
-                                           value="<%= editing ? escapeHtml(vehicle.getBrand()) : "" %>"
+                                           value="<c:out value="${editing ? vehicle.brand : ''}"/>"
                                            required>
                                 </div>
 
@@ -140,7 +93,7 @@
                                            name="model"
                                            type="text"
                                            maxlength="100"
-                                           value="<%= editing ? escapeHtml(vehicle.getModel()) : "" %>"
+                                           value="<c:out value="${editing ? vehicle.model : ''}"/>"
                                            required>
                                 </div>
 
@@ -153,7 +106,7 @@
                                            name="licensePlate"
                                            type="text"
                                            maxlength="30"
-                                           value="<%= editing ? escapeHtml(vehicle.getLicensePlate()) : "" %>"
+                                           value="<c:out value="${editing ? vehicle.licensePlate : ''}"/>"
                                            required>
                                 </div>
 
@@ -171,23 +124,20 @@
                                             Select Category
                                         </option>
 
-                                        <% for (VehicleCategory category : categories) { %>
-                                            <option value="<%= category.getId() %>"
-                                                <%= selected(
-                                                        category.getId(),
-                                                        selectedCategoryId
-                                                    ) %>>
-                                                <%= escapeHtml(category.getName()) %>
+                                        <c:forEach items="${categories}" var="category">
+                                            <option value="${category.id}"
+                                                ${category.id eq selectedCategoryId ? 'selected' : ''}>
+                                                <c:out value="${category.name}"/>
                                             </option>
-                                        <% } %>
+                                        </c:forEach>
 
-                                        <% if (editing && !hasSelectedCategory) { %>
-                                            <option value="<%= selectedCategoryId %>"
+                                        <c:choose><c:when test="${editing and not hasSelectedCategory}">
+                                            <option value="${selectedCategoryId}"
                                                     selected>
-                                                <%= escapeHtml(vehicle.getCategory().getName()) %>
+                                                <c:out value="${vehicle.category.name}"/>
                                                 (Inactive)
                                             </option>
-                                        <% } %>
+                                        </c:when></c:choose>
 
                                     </select>
                                 </div>
@@ -203,15 +153,12 @@
                                             required>
                                         <option value="">Select Fuel</option>
 
-                                        <% for (Vehicle.FuelType fuel : Vehicle.FuelType.values()) { %>
-                                            <option value="<%= fuel.name() %>"
-                                                <%= selected(
-                                                        editing ? vehicle.getFuelType() : null,
-                                                        fuel
-                                                    ) %>>
-                                                <%= fuel.name() %>
+                                        <c:forEach items="${fuelTypes}" var="fuel">
+                                            <option value="${fuel.name()}"
+                                                ${editing and vehicle.fuelType eq fuel ? 'selected' : ''}>
+                                                ${fuel.name()}
                                             </option>
-                                        <% } %>
+                                        </c:forEach>
                                     </select>
                                 </div>
 
@@ -226,15 +173,12 @@
                                             required>
                                         <option value="">Select Gearbox</option>
 
-                                        <% for (Vehicle.Gearbox gearbox : Vehicle.Gearbox.values()) { %>
-                                            <option value="<%= gearbox.name() %>"
-                                                <%= selected(
-                                                        editing ? vehicle.getGearbox() : null,
-                                                        gearbox
-                                                    ) %>>
-                                                <%= gearbox.name() %>
+                                        <c:forEach items="${gearboxes}" var="gearbox">
+                                            <option value="${gearbox.name()}"
+                                                ${editing and vehicle.gearbox eq gearbox ? 'selected' : ''}>
+                                                ${gearbox.name()}
                                             </option>
-                                        <% } %>
+                                        </c:forEach>
                                     </select>
                                 </div>
 
@@ -248,7 +192,7 @@
                                            type="number"
                                            min="1"
                                            step="1"
-                                           value="<%= editing ? vehicle.getSeats() : 5 %>"
+                                           value="${editing ? vehicle.seats : 5}"
                                            required>
                                 </div>
 
@@ -263,7 +207,7 @@
                                            min="0"
                                            max="99999999.99"
                                            step="0.01"
-                                           value="<%= editing ? escapeHtml(vehicle.getDailyRate()) : "" %>"
+                                           value="<c:out value="${editing ? vehicle.dailyRate : ''}"/>"
                                            required>
                                 </div>
 
@@ -277,7 +221,7 @@
                                            type="number"
                                            min="0"
                                            step="1"
-                                           value="<%= editing ? vehicle.getMileage() : 0 %>"
+                                           value="${editing ? vehicle.mileage : 0}"
                                            required>
                                 </div>
 
@@ -293,7 +237,7 @@
                                        type="text"
                                        maxlength="500"
                                        placeholder="/assets/images/vehicle.jpg"
-                                       value="<%= editing ? escapeHtml(vehicle.getPhotoPath()) : "" %>">
+                                       value="<c:out value="${editing ? vehicle.photoPath : ''}"/>">
 
                                 <p class="admin-field-hint">
                                     Enter a path to an existing vehicle image.
@@ -304,26 +248,26 @@
                             <div class="admin-form-actions">
                                 <button class="btn btn-primary"
                                         type="submit"
-                                        <%= categories.isEmpty() ? "disabled" : "" %>>
-                                    <%= escapeHtml(buttonLabel) %>
+                                        ${empty categories ? 'disabled' : ''}>
+                                    <c:out value="${buttonLabel}"/>
                                 </button>
 
                                 <a class="btn btn-outline"
-                                   href="<%= escapeHtml(context) %>/admin/vehicles">
+                                   href="${pageContext.request.contextPath}/admin/vehicles">
                                     Back to Fleet
                                 </a>
                             </div>
 
                         </form>
 
-                        <% if (categories.isEmpty()) { %>
+                        <c:choose><c:when test="${empty categories}">
                             <p class="admin-security-note"
                                role="alert">
                                 No active categories are available.
                                 Create or reactivate a category before
                                 saving a vehicle.
                             </p>
-                        <% } %>
+                        </c:when></c:choose>
 
                     </div>
                 </div>
@@ -351,24 +295,22 @@
                             rental and maintenance workflows.
                         </p>
 
-                        <% if (editing) { %>
+                        <c:choose><c:when test="${editing}">
                             <p>
                                 <strong>Vehicle ID:</strong>
-                                #<%= vehicle.getId() %>
+                                #${vehicle.id}
                             </p>
 
                             <p>
                                 <strong>Operational Status:</strong>
-                                <%= escapeHtml(vehicle.getStatus()) %>
+                                <c:out value="${vehicle.status}"/>
                             </p>
 
                             <p>
                                 <strong>Administrative Status:</strong>
-                                <%= vehicle.isActive()
-                                        ? "Active"
-                                        : "Inactive" %>
+                                ${vehicle.active ? 'Active' : 'Inactive'}
                             </p>
-                        <% } %>
+                        </c:when></c:choose>
 
                     </div>
                 </aside>
