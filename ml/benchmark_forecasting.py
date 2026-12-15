@@ -25,16 +25,20 @@ MIN_TRAIN_WEEKS = 104
 
 def make_features(history, week_dates, index):
     """Features available at the prediction origin."""
-    week_number = week_dates[index].isocalendar().week
+    return feature_vector(history[index - SEASON:index], week_dates[index], index)
+
+
+def feature_vector(history, week_date, trend_index):
+    week_number = week_date.isocalendar().week
     angle = 2 * np.pi * (week_number - 1) / 52.1775
 
     return [
-        float(history[index - 1]),
-        float(np.mean(history[index - 4:index])),
-        float(history[index - SEASON]),
+        float(history[-1]),
+        float(np.mean(history[-4:])),
+        float(history[-SEASON]),
         np.sin(angle),
         np.cos(angle),
-        float(index),
+        float(trend_index),
     ]
 
 

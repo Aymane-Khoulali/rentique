@@ -116,3 +116,20 @@ as **SYNTHETIC DEMO DATABASE**. The model job reads the reservation and rental r
 through the same MySQL DAO used for operational history. Review the selected model
 and the best baseline’s MAE and RMSE after training. If you run the ordinary launcher without
 the seed, the original zero-history walkthrough still applies.
+
+### Verify saved-model inference
+
+After training from the seeded dashboard, leave the launcher running. In a second
+terminal in the same clone, run:
+
+```sh
+bash scripts/publish-demand-forecasts.sh --verify-saved
+```
+
+The check opens a fresh process, loads the fitted model state from MySQL and
+reproduces the stored four-week predictions to their published precision. A
+saved Ridge model contains the feature scaler, coefficients, intercept and the
+origin state needed for recursive inference. Baselines persist the origin state
+for their rules. Evaluation metrics and forecasts commit in the same transaction
+as the payload. Models created before migration V3 remain readable and gain a
+payload when retraining publishes their replacement.

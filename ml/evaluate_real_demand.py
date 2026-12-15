@@ -1,7 +1,6 @@
 """Evaluate eligible, exported Rentique rental history without database writes."""
 
 import argparse
-from datetime import timedelta
 import json
 from pathlib import Path
 import sys
@@ -10,6 +9,7 @@ import numpy as np
 import pandas as pd
 
 from benchmark_forecasting import HORIZON, TEST_WEEKS, forecast_baseline, forecast_ml
+from forecast_artifact import fit_artifact, forecast_saved
 
 REQUIRED_COLUMNS = {"week_start", "category_id", "category_name", "rental_starts", "data_source"}
 MIN_WEEKS = 104
@@ -88,7 +88,7 @@ def evaluate(source, training_source=REAL_SOURCE):
         }
         # Stable ties favor the baselines in the order supplied above.
         selected = min(metrics, key=lambda algorithm: (metrics[algorithm]["mae"], metrics[algorithm]["rmse"]))
-        future = predictions(history, weeks)[selected]
+        artifact = fit_artifact(selected, history, weeks)
         results.append({
             "category_id": int(category_id),
             "training_start_date": weeks[0].isoformat(),
@@ -97,12 +97,10 @@ def evaluate(source, training_source=REAL_SOURCE):
             "test_end_date": weeks[-1].isoformat(),
             "selected_algorithm": selected,
             "metrics": metrics,
+            "artifact": artifact,
             "forecast": [
-                {
-                    "week_start": (weeks[-1] + timedelta(weeks=offset)).isoformat(),
-                    "predicted_rentals": value,
-                }
-                for offset, value in enumerate(future, start=1)
+                {"week_start": week.isoformat(), "predicted_rentals": value}
+                for week, value in forecast_saved(artifact)
             ],
         })
 
@@ -124,6 +122,7 @@ def publication_lines(report):
             metrics[selected]["mae"], metrics[selected]["rmse"],
             metrics[baseline]["mae"], metrics[baseline]["rmse"],
             *(point["predicted_rentals"] for point in category["forecast"]),
+            category["artifact"],
         ]
         yield "\t".join(map(str, fields))
 

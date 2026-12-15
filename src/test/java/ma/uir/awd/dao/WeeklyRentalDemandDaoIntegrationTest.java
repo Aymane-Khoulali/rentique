@@ -58,11 +58,11 @@ public final class WeeklyRentalDemandDaoIntegrationTest {
     private static void verifyPublishedForecasts() {
         LocalDate lastWeek = LocalDate.now().with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY))
                 .minusWeeks(1);
-        var forecasts = PublishedDemandForecastDao.findCurrent(lastWeek, Set.of(44L));
+        var forecasts = PublishedDemandForecastDao.findCurrent(lastWeek, Set.of(44L), WeeklyRentalDemandDao.Source.MYSQL_ACTUAL_RENTALS);
         require(forecasts.size() == 4, "Current forecast query returns one four-week horizon");
         var model = forecasts.get(0).model();
         require(model.categoryName().equals("Fixture Forecast Category")
-                        && model.version().startsWith("actual-demand-v1-44-")
+                        && model.version().startsWith("actual-demand-v2-44-")
                         && model.trainedAt() != null,
                 "Current forecasts identify the published model version and training timestamp");
         require(model.trainingStart().equals(lastWeek.minusWeeks(103))
@@ -87,9 +87,9 @@ public final class WeeklyRentalDemandDaoIntegrationTest {
                         && suggestion.adjustmentPercent() == 0),
                 "Current forecast produces no price change against actual recent rentals");
 
-        require(PublishedDemandForecastDao.findCurrent(lastWeek, Set.of(11L)).isEmpty(),
+        require(PublishedDemandForecastDao.findCurrent(lastWeek, Set.of(11L), WeeklyRentalDemandDao.Source.MYSQL_ACTUAL_RENTALS).isEmpty(),
                 "Published forecasts are limited to eligible category IDs");
-        require(PublishedDemandForecastDao.findCurrent(lastWeek.plusWeeks(1), Set.of(44L)).isEmpty(),
+        require(PublishedDemandForecastDao.findCurrent(lastWeek.plusWeeks(1), Set.of(44L), WeeklyRentalDemandDao.Source.MYSQL_ACTUAL_RENTALS).isEmpty(),
                 "Published forecasts from older history do not appear in the current horizon");
     }
 

@@ -116,13 +116,14 @@ public final class AdminForecastingServlet extends HttpServlet {
         request.setAttribute("minimumRentals", ForecastEligibility.MIN_RENTALS);
 
         try {
-            request.setAttribute("seededHistory", WeeklyRentalDemandDao.source() == Source.MYSQL_SEEDED_DEMO);
+            Source source = WeeklyRentalDemandDao.source();
+            request.setAttribute("seededHistory", source == Source.MYSQL_SEEDED_DEMO);
             DemandHistory history = WeeklyRentalDemandDao.extract(LocalDate.now());
             Set<Long> eligibleIds = ForecastEligibility.evaluate(history).stream()
                     .filter(CategoryResult::eligible)
                     .map(CategoryResult::categoryId)
                     .collect(Collectors.toSet());
-            var forecasts = PublishedDemandForecastDao.findCurrent(history.lastCompleteWeekStart(), eligibleIds);
+            var forecasts = PublishedDemandForecastDao.findCurrent(history.lastCompleteWeekStart(), eligibleIds, source);
 
             request.setAttribute("historyRentals", history.totalRentals());
             request.setAttribute("lastCompleteWeek", history.lastCompleteWeekStart());

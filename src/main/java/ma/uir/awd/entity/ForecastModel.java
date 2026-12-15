@@ -61,6 +61,9 @@ public class ForecastModel {
     @Column(name = "artifact_path", length = 500)
     private String artifactPath;
 
+    @Column(name = "model_payload", columnDefinition = "TEXT")
+    private String modelPayload;
+
     @Column(name = "training_start_date", nullable = false)
     private LocalDate trainingStartDate;
 
@@ -143,6 +146,14 @@ public class ForecastModel {
 
     public void setArtifactPath(String artifactPath) {
         this.artifactPath = artifactPath;
+    }
+
+    public String getModelPayload() {
+        return modelPayload;
+    }
+
+    public void setModelPayload(String modelPayload) {
+        this.modelPayload = modelPayload;
     }
 
     public LocalDate getTrainingStartDate() {
