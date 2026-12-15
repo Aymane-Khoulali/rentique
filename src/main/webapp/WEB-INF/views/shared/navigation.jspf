@@ -60,6 +60,10 @@
                         <a href="${pageContext.request.contextPath}/admin/forecasting">
                             Demand Forecasting
                         </a>
+
+                        <a href="${pageContext.request.contextPath}/admin/settings">
+                            Billing Settings
+                        </a>
                     </div>
                 </details>
             </nav:if>
@@ -195,6 +199,10 @@
                 <a href="${pageContext.request.contextPath}/admin/forecasting"
                    class="nav-link">
                     Demand Forecasting
+                </a>
+                <a href="${pageContext.request.contextPath}/admin/settings"
+                   class="nav-link">
+                    Billing Settings
                 </a>
         </nav:if>
 

@@ -7,6 +7,7 @@ import java.time.LocalDateTime;
 import java.util.List;
 
 import ma.uir.awd.config.HibernateUtil;
+import ma.uir.awd.dao.AgencySettingsDao;
 import ma.uir.awd.entity.AgencySettings;
 import ma.uir.awd.entity.Invoice;
 import ma.uir.awd.entity.Rental;
@@ -98,21 +99,10 @@ public final class HibernateInvoiceService
             );
         }
 
-        List<AgencySettings> settingsRows =
-                session.createQuery(
-                        "from AgencySettings order by id",
-                        AgencySettings.class
-                )
-                .setMaxResults(2)
-                .getResultList();
-
-        if (settingsRows.size() != 1) {
-            throw new IllegalStateException(
-                    "Exactly one agency settings record is required"
-            );
+        AgencySettings settings = AgencySettingsDao.findCurrent(session);
+        if (settings == null) {
+            throw new IllegalStateException("Exactly one agency settings record is required");
         }
-
-        AgencySettings settings = settingsRows.get(0);
 
         BigDecimal vatRate = settings.getVatRate();
         BigDecimal lateRate = settings.getLateFeePerDay();
