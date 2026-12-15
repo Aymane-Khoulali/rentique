@@ -70,8 +70,8 @@ operator.
 | Customer | Sign in, open **Our Fleet**, select the demo vehicle, and request a rental. Use the timezone and server clock shown on the booking page. Set pickup a few minutes in the future and planned return exactly 24 hours after pickup. | **My Reservations** shows the request as `PENDING`. |
 | Operator | Open **Staff Reservations** and choose **Confirm reservation**. | The booking becomes `CONFIRMED`. |
 | Operator | At or just after scheduled pickup, open **Rental Operations → Ready for Pickup**. Record 10,000 km and 80% fuel. | The reservation becomes `PICKED_UP`, the vehicle becomes `RENTED`, and an active rental appears. |
-| Operator | Open the active rental, record the return with 10,020 km and 75% fuel, and choose **Complete Return**. | The rental is returned, the reservation becomes `COMPLETED`, and the vehicle returns to `AVAILABLE`. |
-| Operator | Open **Invoices** and choose **Generate Invoice** for that rental. | The invoice shows MAD 300 rental subtotal, MAD 60 VAT, and MAD 360 total if returned before deadline with no equipment. |
+| Operator | Open the active rental, record the return with 10,020 km and 75% fuel, and choose **Complete Return**. | The rental is returned, the reservation becomes `COMPLETED`, and the vehicle returns to `AVAILABLE`. Rentique issues the invoice in the same transaction. |
+| Operator | Open **Invoices** and locate the invoice number from the return confirmation. | The invoice shows MAD 300 rental subtotal, MAD 60 VAT, and MAD 360 total if returned before deadline with no equipment. |
 | Customer | Reopen **My Reservations**. | The same reservation appears as `COMPLETED`. |
 | Operator | Open **Administration → Demand Forecasting**. | The operational history is `INSUFFICIENT_DATA`. The four-week snapshot is labeled `SYNTHETIC_DEMO`. |
 

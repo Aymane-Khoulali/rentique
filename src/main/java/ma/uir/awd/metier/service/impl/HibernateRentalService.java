@@ -35,13 +35,13 @@ public final class HibernateRentalService implements RentalService {
     }
 
     @Override
-    public void completeRental(
+    public Long completeRental(
             Long rentalId,
             LocalDateTime actualReturnAt,
             int returnMileage,
             BigDecimal returnFuelLevel
     ) {
-        returns.complete(
+        return returns.complete(
                 rentalId,
                 actualReturnAt,
                 returnMileage,

@@ -15,7 +15,7 @@ import org.hibernate.Transaction;
 
 public final class RentalReturnRepository {
 
-    public void complete(
+    public Long complete(
             Long rentalId,
             LocalDateTime actualReturnAt,
             int returnMileage,
@@ -177,8 +177,10 @@ public final class RentalReturnRepository {
                     );
                 }
 
+                Long invoiceId = HibernateInvoiceService.issueForLockedRental(session, rental);
                 session.flush();
                 tx.commit();
+                return invoiceId;
 
             } catch (RuntimeException exception) {
                 if (tx.isActive()) {
