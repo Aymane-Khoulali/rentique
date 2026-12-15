@@ -1,32 +1,9 @@
 <%@ page contentType="text/html; charset=UTF-8" pageEncoding="UTF-8" %>
-<%@ page import="java.time.ZonedDateTime" %>
-<%@ page import="java.time.format.DateTimeFormatter" %>
-<%@ page import="ma.uir.awd.entity.Vehicle" %>
-<%@ page import="ma.uir.awd.web.security.WebSessionSecurity" %>
-<%!
-private static String html(String value) {
-    if (value == null) return "";
-    return value.replace("&", "&amp;")
-            .replace("<", "&lt;")
-            .replace(">", "&gt;")
-            .replace("\"", "&quot;")
-            .replace("'", "&#39;");
-}
-%>
-<%
-Vehicle vehicle = (Vehicle) request.getAttribute("vehicle");
-
-if (vehicle == null) {
-    response.sendError(404, "Vehicle not found");
-    return;
-}
-
-String vehicleName = vehicle.getBrand() + " " + vehicle.getModel();
-String category = vehicle.getCategory().getName();
-
-boolean canRequestBooking =
-        vehicle.getStatus() == Vehicle.Status.AVAILABLE;
-%>
+<%@ taglib prefix="c" uri="http://java.sun.com/jsp/jstl/core" %>
+<%@ taglib prefix="fn" uri="http://java.sun.com/jsp/jstl/functions" %>
+<c:set var="vehicleName" value="${vehicle.brand} ${vehicle.model}"/>
+<c:set var="category" value="${vehicle.category.name}"/>
+<c:set var="bookingResult" value="${param.booking}"/>
 
 <jsp:include page="/WEB-INF/views/shared/header.jsp">
     <jsp:param name="pageTitle" value="Vehicle Details | Rentique" />
@@ -41,14 +18,14 @@ boolean canRequestBooking =
         <div class="container">
 
             <nav class="details-breadcrumb" aria-label="Breadcrumb">
-                <a href="<%= request.getContextPath() %>/">Home</a>
+                <a href="${pageContext.request.contextPath}/">Home</a>
                 <span aria-hidden="true">/</span>
-                <a href="<%= request.getContextPath() %>/vehicles">
+                <a href="${pageContext.request.contextPath}/vehicles">
                     Our Fleet
                 </a>
                 <span aria-hidden="true">/</span>
                 <span aria-current="page">
-                    <%= html(vehicleName) %>
+                    <c:out value="${vehicleName}"/>
                 </span>
             </nav>
 
@@ -57,19 +34,19 @@ boolean canRequestBooking =
                     <p class="eyebrow">THE RENTIQUE COLLECTION</p>
 
                     <h1 class="page-title">
-                        <%= html(vehicleName) %>
+                        <c:out value="${vehicleName}"/>
                     </h1>
 
                     <p class="text-muted">
-                        <%= html(category) %> ·
-                        <%= html(vehicle.getFuelType().name()) %> ·
-                        <%= html(vehicle.getGearbox().name()) %>
+                        <c:out value="${category}"/> ·
+                        ${vehicle.fuelType} ·
+                        ${vehicle.gearbox}
                     </p>
                 </div>
 
                 <div class="details-heading-price">
                     <strong>
-                        <%= vehicle.getDailyRate().toPlainString() %> MAD
+                        ${vehicle.dailyRate.toPlainString()} MAD
                     </strong>
                     <span>/ day</span>
                 </div>
@@ -83,16 +60,15 @@ boolean canRequestBooking =
                          aria-label="Vehicle category illustration">
                         <div>
                             <span class="details-image-label">
-                                RENTIQUE <%= html(category.toUpperCase(
-                                    java.util.Locale.ROOT)) %> COLLECTION
+                                RENTIQUE <c:out value="${fn:toUpperCase(category)}"/> COLLECTION
                             </span>
 
                             <strong>
-                                <%= html(vehicle.getBrand()) %>
+                                <c:out value="${vehicle.brand}"/>
                             </strong>
 
                             <span>
-                                <%= html(vehicle.getModel()) %>
+                                <c:out value="${vehicle.model}"/>
                             </span>
                         </div>
                     </div>
@@ -103,7 +79,7 @@ boolean canRequestBooking =
                         </p>
 
                         <h2>
-                            <%= html(vehicleName) %>
+                            <c:out value="${vehicleName}"/>
                         </h2>
 
                         <p class="text-muted">
@@ -131,34 +107,34 @@ boolean canRequestBooking =
 
                             <div class="specification-item">
                                 <span>Category</span>
-                                <strong><%= html(category) %></strong>
+                                <strong><c:out value="${category}"/></strong>
                             </div>
 
                             <div class="specification-item">
                                 <span>Fuel type</span>
                                 <strong>
-                                    <%= html(vehicle.getFuelType().name()) %>
+                                    ${vehicle.fuelType}
                                 </strong>
                             </div>
 
                             <div class="specification-item">
                                 <span>Transmission</span>
                                 <strong>
-                                    <%= html(vehicle.getGearbox().name()) %>
+                                    ${vehicle.gearbox}
                                 </strong>
                             </div>
 
                             <div class="specification-item">
                                 <span>Seats</span>
                                 <strong>
-                                    <%= vehicle.getSeats() %> passengers
+                                    ${vehicle.seats} passengers
                                 </strong>
                             </div>
 
                             <div class="specification-item">
                                 <span>Daily rate</span>
                                 <strong>
-                                    <%= vehicle.getDailyRate().toPlainString() %>
+                                    ${vehicle.dailyRate.toPlainString()}
                                     MAD
                                 </strong>
                             </div>
@@ -166,7 +142,7 @@ boolean canRequestBooking =
                             <div class="specification-item">
                                 <span>Fleet status</span>
                                 <strong>
-                                    <%= html(vehicle.getStatus().name()) %>
+                                    ${vehicle.status}
                                 </strong>
                             </div>
 
@@ -191,38 +167,37 @@ boolean canRequestBooking =
                             handled separately.
                         </p>
 
-                        <%
-                        ZonedDateTime bookingTime = (ZonedDateTime) request.getAttribute("bookingTime");
-                        String bookingResult = request.getParameter("booking");
-                        %>
+
                         <p class="text-muted">
-                            Booking times use <%= html(bookingTime.getZone().getId()) %>.
+                            Booking times use <c:out value="${bookingZone}"/>.
                             Server time when this page loaded was
-                            <time datetime="<%= bookingTime.format(DateTimeFormatter.ISO_OFFSET_DATE_TIME) %>"><%=
-                                    bookingTime.format(DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm")) %></time>.
+                            <time datetime="${bookingTimeIso}">${bookingTimeDisplay}</time>.
                         </p>
 
                         <form id="rental-date-form"
                               method="post"
-                              action="<%= request.getContextPath() %>/customer/reservations">
+                              action="${pageContext.request.contextPath}/customer/reservations">
 
                             <input type="hidden"
                                    name="_csrf"
-                                   value="<%= WebSessionSecurity.csrfToken(request) %>">
+                                   value="<c:out value='${bookingCsrfToken}'/>">
 
                             <input type="hidden"
                                    name="vehicleId"
-                                   value="<%= vehicle.getId() %>">
+                                   value="${vehicle.id}">
 
-                            <% if ("pickup-past".equals(bookingResult) || "return-order".equals(bookingResult)) { %>
+                            <c:if test="${bookingResult eq 'pickup-past' or bookingResult eq 'return-order'}">
                             <p class="details-availability" role="alert">
-                                <% if ("pickup-past".equals(bookingResult)) { %>
+                                <c:choose>
+                                <c:when test="${bookingResult eq 'pickup-past'}">
                                     Choose a pickup time after the current booking time.
-                                <% } else { %>
+                                </c:when>
+                                <c:otherwise>
                                     Choose a return time after pickup.
-                                <% } %>
+                                </c:otherwise>
+                                </c:choose>
                             </p>
-                            <% } %>
+                            </c:if>
 
                             <div class="form-group">
                                 <label class="form-label"
@@ -234,7 +209,7 @@ boolean canRequestBooking =
                                        type="datetime-local"
                                        id="pickup-date"
                                        name="pickupDate"
-                                       min="<%= request.getAttribute("earliestPickup") %>"
+                                       min="${earliestPickup}"
                                        required>
                             </div>
 
@@ -272,26 +247,25 @@ boolean canRequestBooking =
                             </p>
                         </div>
 
-                        <% if (!canRequestBooking) { %>
+                        <c:if test="${vehicle.status.name() ne 'AVAILABLE'}">
                         <p class="text-muted">
                             This vehicle is not currently marked
                             available in the fleet.
                         </p>
-                        <% } %>
+                        </c:if>
 
-                        <%
-                        if ("created".equals(bookingResult)) {
-                        %>
+                        <c:choose>
+                        <c:when test="${bookingResult eq 'created'}">
                         <div class="details-availability"
                              role="status">
                             <strong>Reservation request received!</strong>
                             <p>
                                 Your reservation is pending confirmation.
-                                You can review its status when customer
-                                booking history is connected.
+                                You can review its status in My Reservations.
                             </p>
                         </div>
-                        <% } else if ("unavailable".equals(bookingResult)) { %>
+                        </c:when>
+                        <c:when test="${bookingResult eq 'unavailable'}">
                         <div class="details-availability"
                              role="alert">
                             <strong>Reservation could not be created.</strong>
@@ -300,13 +274,15 @@ boolean canRequestBooking =
                                 those dates. Please try another period.
                             </p>
                         </div>
-                        <% } else if ("invalid".equals(bookingResult)) { %>
+                        </c:when>
+                        <c:when test="${bookingResult eq 'invalid'}">
                         <div class="details-availability"
                              role="alert">
                             <strong>Invalid reservation request.</strong>
                             <p>Please review the selected vehicle and dates.</p>
                         </div>
-                        <% } %>
+                        </c:when>
+                        </c:choose>
 
                         <p class="details-disclaimer">
                             Submitting this form creates a pending

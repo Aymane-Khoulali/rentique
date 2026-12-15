@@ -1,28 +1,6 @@
 <%@ page contentType="text/html; charset=UTF-8" pageEncoding="UTF-8" %>
-<%@ page import="java.util.List" %>
-<%@ page import="java.time.format.DateTimeFormatter" %>
-<%@ page import="ma.uir.awd.entity.Reservation" %>
-<%!
-private static String html(String value) {
-    if (value == null) return "";
-    return value.replace("&", "&amp;")
-            .replace("<", "&lt;")
-            .replace(">", "&gt;")
-            .replace("\"", "&quot;")
-            .replace("'", "&#39;");
-}
-%>
-<%
-List<Reservation> reservations =
-        (List<Reservation>) request.getAttribute("reservations");
-
-if (reservations == null) {
-    reservations = java.util.Collections.emptyList();
-}
-
-DateTimeFormatter formatter =
-        DateTimeFormatter.ofPattern("dd MMM yyyy, HH:mm");
-%>
+<%@ taglib prefix="c" uri="http://java.sun.com/jsp/jstl/core" %>
+<%@ taglib prefix="fn" uri="http://java.sun.com/jsp/jstl/functions" %>
 
 <jsp:include page="/WEB-INF/views/shared/header.jsp">
     <jsp:param name="pageTitle" value="My Reservations | Rentique" />
@@ -45,12 +23,13 @@ DateTimeFormatter formatter =
 
             <p>
                 <a class="btn btn-outline"
-                   href="<%= request.getContextPath() %>/vehicles">
+                   href="${pageContext.request.contextPath}/vehicles">
                     Explore vehicles
                 </a>
             </p>
 
-            <% if (reservations.isEmpty()) { %>
+            <c:choose>
+            <c:when test="${empty reservations}">
 
                 <div class="card">
                     <div class="card-body">
@@ -62,51 +41,44 @@ DateTimeFormatter formatter =
                     </div>
                 </div>
 
-            <% } else { %>
+            </c:when>
+            <c:otherwise>
 
                 <p class="text-muted">
                     Showing your latest
-                    <%= reservations.size() %> reservations.
+                    ${fn:length(reservations)} reservations.
                 </p>
 
                 <div class="vehicle-grid">
 
-                    <% for (Reservation reservation : reservations) {
-                        String vehicleName =
-                                reservation.getVehicle().getBrand()
-                                + " "
-                                + reservation.getVehicle().getModel();
-                    %>
+                    <c:forEach items="${reservations}" var="reservation">
 
                     <article class="card vehicle-card">
                         <div class="card-body">
 
                             <p class="eyebrow">
-                                RESERVATION #<%= reservation.getId() %>
+                                RESERVATION #${reservation.id}
                             </p>
 
-                            <h2><%= html(vehicleName) %></h2>
+                            <h2><c:out value="${reservation.vehicle.brand}"/> <c:out value="${reservation.vehicle.model}"/></h2>
 
                             <p class="vehicle-specs">
                                 Pickup:
                                 <strong>
-                                    <%= reservation.getPickupDate()
-                                            .format(formatter) %>
+                                    ${reservation.pickupDate.format(reservationDateFormatter)}
                                 </strong>
                             </p>
 
                             <p class="vehicle-specs">
                                 Return:
                                 <strong>
-                                    <%= reservation.getPlannedReturnDate()
-                                            .format(formatter) %>
+                                    ${reservation.plannedReturnDate.format(reservationDateFormatter)}
                                 </strong>
                             </p>
 
                             <p class="vehicle-price">
                                 <strong>
-                                    <%= reservation.getAgreedDailyRate()
-                                            .toPlainString() %> MAD
+                                    ${reservation.agreedDailyRate.toPlainString()} MAD
                                 </strong>
                                 / day
                             </p>
@@ -114,23 +86,24 @@ DateTimeFormatter formatter =
                             <p>
                                 Status:
                                 <strong>
-                                    <%= html(reservation.getStatus().name()) %>
+                                    ${reservation.status}
                                 </strong>
                             </p>
 
                             <a class="btn btn-outline"
-                               href="<%= request.getContextPath() %>/vehicle?id=<%= reservation.getVehicle().getId() %>">
+                               href="${pageContext.request.contextPath}/vehicle?id=${reservation.vehicle.id}">
                                 View vehicle
                             </a>
 
                         </div>
                     </article>
 
-                    <% } %>
+                    </c:forEach>
 
                 </div>
 
-            <% } %>
+            </c:otherwise>
+            </c:choose>
 
         </div>
     </section>

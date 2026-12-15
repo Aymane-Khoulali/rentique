@@ -1,22 +1,6 @@
-<%@ page import="java.util.List,java.util.Set,java.util.LinkedHashSet,java.util.Locale,ma.uir.awd.entity.Vehicle" %>
-<%!
-private static String html(String input) {
-    if (input == null) return "";
-    return input.replace("&", "&amp;")
-            .replace("<", "&lt;")
-            .replace(">", "&gt;")
-            .replace("\"", "&quot;")
-            .replace("'", "&#39;");
-}
-%>
-<%
-List<Vehicle> vehicles =
-        (List<Vehicle>) request.getAttribute("vehicles");
-if (vehicles == null) {
-    vehicles = java.util.Collections.emptyList();
-}
-%>
 <%@ page contentType="text/html; charset=UTF-8" pageEncoding="UTF-8" %>
+<%@ taglib prefix="c" uri="http://java.sun.com/jsp/jstl/core" %>
+<%@ taglib prefix="fn" uri="http://java.sun.com/jsp/jstl/functions" %>
 <jsp:include page="/WEB-INF/views/shared/header.jsp">
     <jsp:param name="pageTitle" value="Explore Our Fleet | Rentique" />
 </jsp:include>
@@ -50,16 +34,9 @@ if (vehicles == null) {
                         <label class="form-label" for="category">Category</label>
                         <select class="form-control" id="category" name="category">
                             <option value="">All categories</option>
-<%
-Set<String> categories = new LinkedHashSet<>();
-for (Vehicle vehicle : vehicles) {
-    categories.add(vehicle.getCategory().getName());
-}
-for (String category : categories) {
-    String value = category.toLowerCase(Locale.ROOT);
-%>
-                            <option value="<%= html(value) %>"><%= html(category) %></option>
-<% } %>
+<c:forEach items="${catalogueCategories}" var="category">
+                            <option value="<c:out value='${fn:toLowerCase(category)}'/>"><c:out value="${category}"/></option>
+</c:forEach>
                         </select>
                     </div>
 
@@ -105,70 +82,60 @@ for (String category : categories) {
                 <div>
                     <h2>Our vehicles</h2>
                     <p class="text-muted" id="vehicle-result-count">
-                        <%= vehicles.size() %> vehicles
+                        ${fn:length(vehicles)} vehicles
                     </p>
                 </div>
             </div>
 
             <div class="vehicle-grid" id="vehicle-grid">
-<%
-for (Vehicle vehicle : vehicles) {
-    String category = vehicle.getCategory().getName();
-    String categoryKey = category.toLowerCase(Locale.ROOT);
-    String fuel = vehicle.getFuelType().name()
-            .toLowerCase(Locale.ROOT);
-    String gearbox = vehicle.getGearbox().name()
-            .toLowerCase(Locale.ROOT);
-    String imageClass = "vehicle-image-economy";
-
-    if (fuel.equals("electric")) {
-        imageClass = "vehicle-image-electric";
-    } else if (categoryKey.equals("suv")) {
-        imageClass = "vehicle-image-suv";
-    } else if (categoryKey.equals("luxury")) {
-        imageClass = "vehicle-image-luxury";
-    }
-%>
+<c:forEach items="${vehicles}" var="vehicle">
+                <c:set var="category" value="${vehicle.category.name}"/>
+                <c:set var="categoryKey" value="${fn:toLowerCase(category)}"/>
+                <c:set var="fuel" value="${fn:toLowerCase(vehicle.fuelType.name())}"/>
+                <c:set var="gearbox" value="${fn:toLowerCase(vehicle.gearbox.name())}"/>
+                <c:set var="imageClass" value="${fuel eq 'electric' ? 'vehicle-image-electric' :
+                        categoryKey eq 'suv' ? 'vehicle-image-suv' :
+                        categoryKey eq 'luxury' ? 'vehicle-image-luxury' : 'vehicle-image-economy'}"/>
                 <article class="card vehicle-card"
-                         data-category="<%= html(categoryKey) %>"
-                         data-fuel="<%= html(fuel) %>"
-                         data-gearbox="<%= html(gearbox) %>"
-                         data-price="<%= vehicle.getDailyRate().toPlainString() %>">
+                         data-category="<c:out value='${categoryKey}'/>"
+                         data-fuel="${fuel}"
+                         data-gearbox="${gearbox}"
+                         data-price="${vehicle.dailyRate.toPlainString()}">
 
-                    <div class="vehicle-image <%= imageClass %>"
+                    <div class="vehicle-image ${imageClass}"
                          role="img"
                          aria-label="Vehicle category illustration">
-                        <span><%= html(category) %></span>
+                        <span><c:out value="${category}"/></span>
                     </div>
 
                     <div class="card-body">
-                        <p class="eyebrow"><%= html(category) %></p>
+                        <p class="eyebrow"><c:out value="${category}"/></p>
 
-                        <h3><%= html(vehicle.getBrand()) %>
-                            <%= html(vehicle.getModel()) %></h3>
+                        <h3><c:out value="${vehicle.brand}"/>
+                            <c:out value="${vehicle.model}"/></h3>
 
                         <p class="vehicle-specs">
-                            <%= html(vehicle.getFuelType().name()) %>
-                            · <%= html(vehicle.getGearbox().name()) %>
-                            · <%= vehicle.getSeats() %> seats
+                            ${vehicle.fuelType}
+                            · ${vehicle.gearbox}
+                            · ${vehicle.seats} seats
                         </p>
 
                         <p class="vehicle-price">
-                            <strong><%= vehicle.getDailyRate().toPlainString() %> MAD</strong>
+                            <strong>${vehicle.dailyRate.toPlainString()} MAD</strong>
                             / day
                         </p>
 
                         <p class="text-muted">
-                            Status: <%= html(vehicle.getStatus().name()) %>
+                            Status: ${vehicle.status}
                         </p>
 
                         <a class="btn btn-outline"
-                           href="<%= request.getContextPath() %>/vehicle?id=<%= vehicle.getId() %>">
+                           href="${pageContext.request.contextPath}/vehicle?id=${vehicle.id}">
                             View details
                         </a>
                     </div>
                 </article>
-<% } %>
+</c:forEach>
             </div>
 
             <p class="catalogue-empty" id="catalogue-empty" hidden>
