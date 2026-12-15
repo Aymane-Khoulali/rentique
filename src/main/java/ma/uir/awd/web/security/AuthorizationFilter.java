@@ -20,7 +20,11 @@ import org.hibernate.Session;
         urlPatterns = {
                 "/admin/*",
                 "/agent/*",
-                "/customer/*"
+                "/customer/*",
+                "/",
+                "/index.jsp",
+                "/vehicles",
+                "/vehicle"
         }
 )
 public final class AuthorizationFilter implements Filter {
@@ -38,65 +42,55 @@ public final class AuthorizationFilter implements Filter {
         HttpServletResponse response =
                 (HttpServletResponse) servletResponse;
 
-        response.setHeader("Cache-Control", "no-store");
-
+        String path = request.getServletPath();
+        boolean protectedPath = path.equals("/admin") || path.startsWith("/admin/")
+                || path.equals("/agent") || path.startsWith("/agent/")
+                || path.equals("/customer") || path.startsWith("/customer/");
         Long userId = WebSessionSecurity.currentUserId(request);
+        User.Role role = activeRole(userId);
 
-        if (userId == null) {
-            response.sendRedirect(
-                    request.getContextPath() + "/login"
-            );
-            return;
-        }
-
-        User.Role role;
-
-        try (Session session =
-                HibernateUtil.getSessionFactory().openSession()) {
-
-            User user = session.get(User.class, userId);
-
-            if (user == null || !user.isActive()) {
-                WebSessionSecurity.logout(request);
-
-                response.sendRedirect(
-                        request.getContextPath() + "/login"
-                );
+        if (protectedPath) {
+            response.setHeader("Cache-Control", "no-store");
+            if (role == null) {
+                if (userId != null) {
+                    WebSessionSecurity.logout(request);
+                }
+                response.sendRedirect(request.getContextPath() + "/login");
                 return;
             }
-
-            role = user.getRole();
+            if (!allowed(path, role)) {
+                response.sendError(HttpServletResponse.SC_FORBIDDEN, "Access denied");
+                return;
+            }
+            request.setAttribute("authenticatedUserId", userId);
+            request.setAttribute("authenticatedUserRole", role);
         }
 
-        String path = request.getServletPath();
-
-        boolean allowed;
-
-        if (path.startsWith("/admin/")) {
-            allowed = role == User.Role.ADMIN;
-
-        } else if (path.startsWith("/agent/")) {
-            allowed = role == User.Role.AGENT
-                    || role == User.Role.ADMIN;
-
-        } else if (path.startsWith("/customer/")) {
-            allowed = role == User.Role.CUSTOMER;
-
-        } else {
-            allowed = false;
+        if (role != null) {
+            response.setHeader("Cache-Control", "no-store");
+            request.setAttribute("navigationRole", role.name());
+            request.setAttribute("navigationCsrfToken", WebSessionSecurity.csrfToken(request));
         }
-
-        if (!allowed) {
-            response.sendError(
-                    HttpServletResponse.SC_FORBIDDEN,
-                    "Access denied"
-            );
-            return;
-        }
-
-        request.setAttribute("authenticatedUserId", userId);
-        request.setAttribute("authenticatedUserRole", role);
-
         chain.doFilter(request, response);
+    }
+
+    private static User.Role activeRole(Long userId) {
+        if (userId == null) {
+            return null;
+        }
+        try (Session session = HibernateUtil.getSessionFactory().openSession()) {
+            User user = session.get(User.class, userId);
+            return user != null && user.isActive() ? user.getRole() : null;
+        }
+    }
+
+    private static boolean allowed(String path, User.Role role) {
+        if (path.startsWith("/admin/")) {
+            return role == User.Role.ADMIN;
+        }
+        if (path.startsWith("/agent/")) {
+            return role == User.Role.AGENT || role == User.Role.ADMIN;
+        }
+        return path.startsWith("/customer/") && role == User.Role.CUSTOMER;
     }
 }
