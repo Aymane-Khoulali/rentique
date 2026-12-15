@@ -10,6 +10,7 @@ import ma.uir.awd.entity.Reservation;
 
 import java.time.LocalDateTime;
 import java.time.format.DateTimeParseException;
+import java.time.format.DateTimeFormatter;
 
 import javax.servlet.ServletException;
 import javax.servlet.annotation.WebServlet;
@@ -23,6 +24,9 @@ import ma.uir.awd.web.security.WebSessionSecurity;
 
 @WebServlet("/customer/reservations")
 public final class CustomerReservationServlet extends HttpServlet {
+
+    private static final DateTimeFormatter RESERVATION_DATE =
+            DateTimeFormatter.ofPattern("dd MMM yyyy, HH:mm");
 
     private final ReservationService reservations =
             new HibernateReservationService();
@@ -62,6 +66,7 @@ public final class CustomerReservationServlet extends HttpServlet {
         }
 
         request.setAttribute("reservations", history);
+        request.setAttribute("reservationDateFormatter", RESERVATION_DATE);
 
         request.getRequestDispatcher(
                 "/WEB-INF/views/customer/reservations.jsp"

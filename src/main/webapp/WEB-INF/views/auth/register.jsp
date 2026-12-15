@@ -1,12 +1,5 @@
-<%@ page contentType="text/html; charset=UTF-8"
-         pageEncoding="UTF-8" %>
-<%@ page import="ma.uir.awd.web.security.WebSessionSecurity" %>
-<%
-    String csrf = WebSessionSecurity.csrfToken(request);
-    String error = (String) request.getAttribute(
-            "registrationError"
-    );
-%>
+<%@ page contentType="text/html; charset=UTF-8" pageEncoding="UTF-8" %>
+<%@ taglib prefix="c" uri="http://java.sun.com/jsp/jstl/core" %>
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -112,22 +105,18 @@
         Create your account and start exploring vehicles.
     </p>
 
-    <% if (error != null) { %>
+    <c:if test="${not empty requestScope.registrationError}">
         <div class="error" role="alert">
-            <%= error.replace("&", "&amp;")
-                     .replace("<", "&lt;")
-                     .replace(">", "&gt;")
-                     .replace("\"", "&quot;")
-                     .replace("'", "&#39;") %>
+            <c:out value="${requestScope.registrationError}"/>
         </div>
-    <% } %>
+    </c:if>
 
     <form method="post"
-          action="<%= request.getContextPath() %>/register">
+          action="${pageContext.request.contextPath}/register">
 
         <input type="hidden"
                name="_csrf"
-               value="<%= csrf %>">
+               value="<c:out value='${requestScope.csrfToken}'/>">
 
         <label for="fullName">Full name</label>
         <input id="fullName"
@@ -174,7 +163,7 @@
 
     <div class="footer">
         Already have an account?
-        <a href="<%= request.getContextPath() %>/login">
+        <a href="${pageContext.request.contextPath}/login">
             Sign in
         </a>
     </div>

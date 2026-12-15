@@ -36,6 +36,8 @@ public final class VehicleCatalogueServlet extends HttpServlet {
             ).getResultList();
 
             request.setAttribute("vehicles", vehicles);
+            request.setAttribute("catalogueCategories", vehicles.stream()
+                    .map(vehicle -> vehicle.getCategory().getName()).distinct().toList());
 
             request.getRequestDispatcher(
                     "/WEB-INF/views/catalogue/vehicles.jsp"

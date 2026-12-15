@@ -1,11 +1,5 @@
-<%@ page contentType="text/html; charset=UTF-8"
-         pageEncoding="UTF-8" %>
-<%@ page import="ma.uir.awd.web.security.WebSessionSecurity" %>
-<%
-    String csrf = WebSessionSecurity.csrfToken(request);
-    boolean loginFailed =
-            request.getAttribute("loginError") != null;
-%>
+<%@ page contentType="text/html; charset=UTF-8" pageEncoding="UTF-8" %>
+<%@ taglib prefix="c" uri="http://java.sun.com/jsp/jstl/core" %>
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -102,18 +96,18 @@
             Welcome back. Sign in to your account.
         </p>
 
-        <% if (loginFailed) { %>
+        <c:if test="${not empty requestScope.loginError}">
             <div class="error" role="alert">
-                Invalid email or password.
+                <c:out value="${requestScope.loginError}"/>
             </div>
-        <% } %>
+        </c:if>
 
         <form method="post"
-              action="<%= request.getContextPath() %>/login">
+              action="${pageContext.request.contextPath}/login">
 
             <input type="hidden"
                    name="_csrf"
-                   value="<%= csrf %>">
+                   value="<c:out value='${requestScope.csrfToken}'/>">
 
             <label for="email">Email address</label>
             <input id="email"
@@ -135,7 +129,7 @@
 
         <div class="footer">
             New to Rentique?
-            <a href="<%= request.getContextPath() %>/register">
+            <a href="${pageContext.request.contextPath}/register">
                 Create an account
             </a>
         </div>
