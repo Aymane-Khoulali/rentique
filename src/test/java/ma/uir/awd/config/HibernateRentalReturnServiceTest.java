@@ -9,6 +9,7 @@ import ma.uir.awd.entity.Reservation;
 import ma.uir.awd.entity.User;
 import ma.uir.awd.entity.Vehicle;
 import ma.uir.awd.entity.VehicleCategory;
+import ma.uir.awd.metier.service.impl.HibernateInvoiceService;
 import ma.uir.awd.metier.service.impl.HibernateReservationService;
 import ma.uir.awd.metier.service.impl.RentalStartRepository;
 import ma.uir.awd.metier.service.impl.RentalReturnRepository;
@@ -54,6 +55,8 @@ public final class HibernateRentalReturnServiceTest {
         Long agentId = null;
         Long reservationId = null;
         Long rentalId = null;
+        Long invoiceId = null;
+        Long createdSettingsId = null;
 
         int passed = 0;
 
@@ -71,6 +74,8 @@ public final class HibernateRentalReturnServiceTest {
                 Transaction tx = session.beginTransaction();
 
                 try {
+                    createdSettingsId = BillingTestSettings.ensurePresent(session);
+
                     VehicleCategory category =
                             new VehicleCategory(
                                     "Return " + suffix,
@@ -257,7 +262,43 @@ public final class HibernateRentalReturnServiceTest {
                     "PASS: Invalid returns preserve database state"
             );
 
-            returns.complete(
+            Long extraSettingsId;
+            try (Session session = factory.openSession()) {
+                Transaction tx = session.beginTransaction();
+                extraSettingsId = BillingTestSettings.add(session);
+                tx.commit();
+            }
+            try {
+                boolean rejected = false;
+                try {
+                    returns.complete(rentalId, actualReturn, 12500, new BigDecimal("60.00"));
+                } catch (IllegalStateException expected) {
+                    rejected = "Exactly one agency settings record is required".equals(expected.getMessage());
+                }
+                require(rejected, "Invalid billing settings did not stop the return");
+
+                try (Session session = factory.openSession()) {
+                    Rental rental = session.get(Rental.class, rentalId);
+                    Reservation reservation = session.get(Reservation.class, reservationId);
+                    Vehicle vehicle = session.get(Vehicle.class, vehicleId);
+                    require(rental.getStatus() == Rental.Status.ACTIVE && rental.getActualReturnAt() == null
+                                    && reservation.getStatus() == Reservation.Status.PICKED_UP
+                                    && vehicle.getStatus() == Vehicle.Status.RENTED && vehicle.getMileage() == 12000,
+                            "Billing failure did not roll back the return");
+                }
+                require(new HibernateInvoiceService().getInvoiceIdForRental(rentalId) == null,
+                        "Failed return issued an invoice");
+                passed++;
+                System.out.println("PASS: Billing failure rolls back return, vehicle state, and invoice");
+            } finally {
+                try (Session session = factory.openSession()) {
+                    Transaction tx = session.beginTransaction();
+                    delete(session, "agency_settings", extraSettingsId);
+                    tx.commit();
+                }
+            }
+
+            invoiceId = returns.complete(
                     rentalId,
                     actualReturn,
                     12500,
@@ -353,8 +394,8 @@ public final class HibernateRentalReturnServiceTest {
                     "PASS: Duplicate return rejected"
             );
 
-            require(passed == 13,
-                    "Expected 13 checks, got " + passed);
+            require(passed == 14,
+                    "Expected 14 checks, got " + passed);
 
         } finally {
             try {
@@ -363,6 +404,7 @@ public final class HibernateRentalReturnServiceTest {
                         Transaction tx = session.beginTransaction();
 
                         try {
+                            delete(session, "invoices", invoiceId);
                             delete(session, "rentals", rentalId);
                             delete(
                                     session,
@@ -377,6 +419,7 @@ public final class HibernateRentalReturnServiceTest {
                                     "vehicle_categories",
                                     categoryId
                             );
+                            delete(session, "agency_settings", createdSettingsId);
 
                             tx.commit();
 

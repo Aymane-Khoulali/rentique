@@ -54,6 +54,8 @@ public final class HibernateRentalListingServiceTest {
         Long agentId = null;
         Long reservationId = null;
         Long rentalId = null;
+        Long invoiceId = null;
+        Long createdSettingsId = null;
 
         int passed = 0;
 
@@ -62,6 +64,8 @@ public final class HibernateRentalListingServiceTest {
                 Transaction tx = session.beginTransaction();
 
                 try {
+                    createdSettingsId = BillingTestSettings.ensurePresent(session);
+
                     VehicleCategory category =
                             new VehicleCategory(
                                     "Listing " + suffix,
@@ -191,7 +195,7 @@ public final class HibernateRentalListingServiceTest {
             passed++;
             System.out.println("PASS: Customer rental history listed");
 
-            rentals.completeRental(
+            invoiceId = rentals.completeRental(
                     rentalId,
                     end.plusHours(2),
                     12500,
@@ -272,6 +276,7 @@ public final class HibernateRentalListingServiceTest {
                         Transaction tx = session.beginTransaction();
 
                         try {
+                            delete(session, "invoices", invoiceId);
                             delete(session, "rentals", rentalId);
                             delete(
                                     session,
@@ -286,6 +291,7 @@ public final class HibernateRentalListingServiceTest {
                                     "vehicle_categories",
                                     categoryId
                             );
+                            delete(session, "agency_settings", createdSettingsId);
 
                             tx.commit();
 

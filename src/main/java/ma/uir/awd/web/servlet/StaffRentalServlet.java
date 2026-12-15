@@ -168,7 +168,7 @@ public final class StaffRentalServlet extends HttpServlet {
                         request.getParameter("fuel")
                 );
 
-                service.completeRental(
+                Long invoiceId = service.completeRental(
                         rentalId,
                         LocalDateTime.now(),
                         mileage,
@@ -176,7 +176,7 @@ public final class StaffRentalServlet extends HttpServlet {
                 );
 
                 message = "Rental #" + rentalId
-                        + " returned successfully.";
+                        + " returned successfully. Invoice #" + invoiceId + " issued.";
 
             } else {
                 response.sendError(
@@ -198,9 +198,9 @@ public final class StaffRentalServlet extends HttpServlet {
                     "Rental operation rejected",
                     exception
             );
-            message = "Operation could not be completed. "
-                    + "Check reservation status, rental dates, "
-                    + "vehicle availability and mileage.";
+            message = "return".equals(action)
+                    ? "Return could not be completed. Check rental details and agency billing settings."
+                    : "Pickup could not be completed. Check reservation status, dates, availability and mileage.";
         }
 
         request.getSession().setAttribute(NOTICE, message);

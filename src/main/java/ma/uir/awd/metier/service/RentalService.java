@@ -14,7 +14,7 @@ public interface RentalService {
             BigDecimal pickupFuelLevel
     );
 
-    void completeRental(
+    Long completeRental(
             Long rentalId,
             LocalDateTime actualReturnAt,
             int returnMileage,
