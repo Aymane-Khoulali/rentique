@@ -1,6 +1,7 @@
 package ma.uir.awd.web.servlet;
 
 import java.io.IOException;
+import java.time.format.DateTimeFormatter;
 import java.util.List;
 
 import javax.servlet.ServletException;
@@ -21,6 +22,8 @@ import ma.uir.awd.web.security.WebSessionSecurity;
 
 @WebServlet("/agent/invoices")
 public final class StaffInvoiceServlet extends HttpServlet {
+
+    private static final DateTimeFormatter STAFF_DATE = DateTimeFormatter.ofPattern("dd MMM yyyy, HH:mm");
 
     private static final String NOTICE =
             "rentique.staff.invoiceNotice";
@@ -84,6 +87,8 @@ public final class StaffInvoiceServlet extends HttpServlet {
 
         request.setAttribute("awaitingInvoices", awaiting);
         request.setAttribute("issuedInvoices", issued);
+
+        request.setAttribute("staffDateFormatter", STAFF_DATE);
 
         request.getRequestDispatcher(
                 "/WEB-INF/views/agent/invoices.jsp"

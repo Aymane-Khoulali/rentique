@@ -1,39 +1,5 @@
 <%@ page contentType="text/html; charset=UTF-8" pageEncoding="UTF-8" %>
-<%@ page import="java.util.List" %>
-<%@ page import="java.time.format.DateTimeFormatter" %>
-<%@ page import="ma.uir.awd.entity.Invoice" %>
-<%@ page import="ma.uir.awd.entity.Rental" %>
-<%@ page import="ma.uir.awd.web.security.WebSessionSecurity" %>
-<%!
-private static String html(String value) {
-    if (value == null) return "";
-    return value.replace("&", "&amp;")
-            .replace("<", "&lt;")
-            .replace(">", "&gt;")
-            .replace("\"", "&quot;")
-            .replace("'", "&#39;");
-}
-%>
-<%
-List<Rental> awaiting =
-        (List<Rental>) request.getAttribute("awaitingInvoices");
-
-List<Invoice> issued =
-        (List<Invoice>) request.getAttribute("issuedInvoices");
-
-if (awaiting == null) {
-    awaiting = java.util.Collections.emptyList();
-}
-
-if (issued == null) {
-    issued = java.util.Collections.emptyList();
-}
-
-String notice = (String) request.getAttribute("staffNotice");
-
-DateTimeFormatter formatter =
-        DateTimeFormatter.ofPattern("dd MMM yyyy, HH:mm");
-%>
+<%@ taglib prefix="c" uri="http://java.sun.com/jsp/jstl/core" %>
 
 <jsp:include page="/WEB-INF/views/shared/header.jsp">
     <jsp:param name="pageTitle"
@@ -57,69 +23,67 @@ DateTimeFormatter formatter =
 
             <p>
                 <a class="btn btn-outline"
-                   href="<%= request.getContextPath() %>/agent/rentals">
+                   href="${pageContext.request.contextPath}/agent/rentals">
                     Rental Operations
                 </a>
             </p>
 
-            <% if (notice != null) { %>
+            <c:if test="${not empty requestScope.staffNotice}">
                 <div class="card">
                     <div class="card-body" role="status">
-                        <p><%= html(notice) %></p>
+                        <p><c:out value="${requestScope.staffNotice}"/></p>
                     </div>
                 </div>
-            <% } %>
+            </c:if>
 
             <h2>Completed Rentals Awaiting Invoice</h2>
 
-            <% if (awaiting.isEmpty()) { %>
+            <c:choose>
+            <c:when test="${empty awaitingInvoices}">
                 <div class="card">
                     <div class="card-body">
                         <p>No completed rentals awaiting invoices.</p>
                     </div>
                 </div>
-            <% } else { %>
+            </c:when>
+            <c:otherwise>
 
                 <div class="vehicle-grid">
-                <% for (Rental rental : awaiting) { %>
+                <c:forEach items="${awaitingInvoices}" var="rental">
 
                     <article class="card vehicle-card">
                         <div class="card-body">
 
                             <p class="eyebrow">
-                                RENTAL #<%= rental.getId() %>
+                                RENTAL #${rental.id}
                             </p>
 
                             <h3>
-                                <%= html(rental.getReservation()
-                                        .getVehicle().getBrand()) %>
-                                <%= html(rental.getReservation()
-                                        .getVehicle().getModel()) %>
+                                <c:out value="${rental.reservation.vehicle.brand}"/>
+                                <c:out value="${rental.reservation.vehicle.model}"/>
                             </h3>
 
                             <p>
                                 Reservation:
-                                #<%= rental.getReservation().getId() %>
+                                #${rental.reservation.id}
                             </p>
 
                             <p>
                                 Customer:
-                                <%= html(rental.getReservation()
-                                        .getCustomer().getFullName()) %>
+                                <c:out value="${rental.reservation.customer.fullName}"/>
                             </p>
 
                             <p>
                                 Returned:
-                                <%= rental.getActualReturnAt()
-                                        .format(formatter) %>
+                                ${rental.actualReturnAt.format(requestScope.staffDateFormatter)}
                             </p>
 
                             <form method="post"
-                                  action="<%= request.getContextPath() %>/agent/invoices">
+                                  action="${pageContext.request.contextPath}/agent/invoices">
 
                                 <input type="hidden"
                                        name="_csrf"
-                                       value="<%= WebSessionSecurity.csrfToken(request) %>">
+                                       value="<c:out value='${requestScope.navigationCsrfToken}'/>">
 
                                 <input type="hidden"
                                        name="action"
@@ -127,7 +91,7 @@ DateTimeFormatter formatter =
 
                                 <input type="hidden"
                                        name="rentalId"
-                                       value="<%= rental.getId() %>">
+                                       value="${rental.id}">
 
                                 <button class="btn btn-primary"
                                         type="submit">
@@ -138,104 +102,95 @@ DateTimeFormatter formatter =
                         </div>
                     </article>
 
-                <% } %>
+                </c:forEach>
                 </div>
 
-            <% } %>
+            </c:otherwise>
+            </c:choose>
 
             <h2>Issued Invoices</h2>
 
-            <% if (issued.isEmpty()) { %>
+            <c:choose>
+            <c:when test="${empty issuedInvoices}">
                 <div class="card">
                     <div class="card-body">
                         <p>No invoices issued yet.</p>
                     </div>
                 </div>
-            <% } else { %>
+            </c:when>
+            <c:otherwise>
 
                 <div class="vehicle-grid">
-                <% for (Invoice invoice : issued) { %>
+                <c:forEach items="${issuedInvoices}" var="invoice">
 
                     <article class="card vehicle-card">
                         <div class="card-body">
 
                             <p class="eyebrow">
-                                INVOICE #<%= invoice.getId() %>
+                                INVOICE #${invoice.id}
                             </p>
 
                             <h3>
-                                <%= html(invoice.getRental()
-                                        .getReservation().getVehicle()
-                                        .getBrand()) %>
-                                <%= html(invoice.getRental()
-                                        .getReservation().getVehicle()
-                                        .getModel()) %>
+                                <c:out value="${invoice.rental.reservation.vehicle.brand}"/>
+                                <c:out value="${invoice.rental.reservation.vehicle.model}"/>
                             </h3>
 
                             <p>
                                 Customer:
-                                <%= html(invoice.getRental()
-                                        .getReservation().getCustomer()
-                                        .getFullName()) %>
+                                <c:out value="${invoice.rental.reservation.customer.fullName}"/>
                             </p>
 
                             <p>
                                 Rental:
-                                #<%= invoice.getRental().getId() %>
+                                #${invoice.rental.id}
                             </p>
 
                             <p>
                                 Issued:
-                                <%= invoice.getIssuedAt()
-                                        .format(formatter) %>
+                                ${invoice.issuedAt.format(requestScope.staffDateFormatter)}
                             </p>
 
                             <p>
                                 Rental days:
-                                <strong><%= invoice.getRentalDays() %></strong>
+                                <strong>${invoice.rentalDays}</strong>
                             </p>
 
                             <p>
                                 Rental subtotal:
-                                <%= invoice.getRentalSubtotal()
-                                        .toPlainString() %> MAD
+                                ${invoice.rentalSubtotal.toPlainString()} MAD
                             </p>
 
                             <p>
                                 Equipment:
-                                <%= invoice.getEquipmentSubtotal()
-                                        .toPlainString() %> MAD
+                                ${invoice.equipmentSubtotal.toPlainString()} MAD
                             </p>
 
                             <p>
                                 Late fees:
-                                <%= invoice.getLateFeeTotal()
-                                        .toPlainString() %> MAD
+                                ${invoice.lateFeeTotal.toPlainString()} MAD
                             </p>
 
                             <p>
                                 VAT
-                                (<%= invoice.getVatRateSnapshot()
-                                        .toPlainString() %>%):
-                                <%= invoice.getVatAmount()
-                                        .toPlainString() %> MAD
+                                (${invoice.vatRateSnapshot.toPlainString()}%):
+                                ${invoice.vatAmount.toPlainString()} MAD
                             </p>
 
                             <p class="vehicle-price">
                                 <strong>
                                     Total:
-                                    <%= invoice.getGrandTotal()
-                                            .toPlainString() %> MAD
+                                    ${invoice.grandTotal.toPlainString()} MAD
                                 </strong>
                             </p>
 
                         </div>
                     </article>
 
-                <% } %>
+                </c:forEach>
                 </div>
 
-            <% } %>
+            </c:otherwise>
+            </c:choose>
 
         </div>
     </section>

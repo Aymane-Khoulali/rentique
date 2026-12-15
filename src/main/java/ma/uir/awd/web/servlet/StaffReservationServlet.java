@@ -1,6 +1,7 @@
 package ma.uir.awd.web.servlet;
 
 import java.io.IOException;
+import java.time.format.DateTimeFormatter;
 import java.util.List;
 
 import javax.servlet.ServletException;
@@ -20,6 +21,8 @@ import ma.uir.awd.web.security.WebSessionSecurity;
 
 @WebServlet("/agent/reservations")
 public final class StaffReservationServlet extends HttpServlet {
+
+    private static final DateTimeFormatter STAFF_DATE = DateTimeFormatter.ofPattern("dd MMM yyyy, HH:mm");
 
     private static final String NOTICE =
             "rentique.staff.reservationNotice";
@@ -62,6 +65,8 @@ public final class StaffReservationServlet extends HttpServlet {
         }
 
         request.setAttribute("reservations", reservations);
+
+        request.setAttribute("staffDateFormatter", STAFF_DATE);
 
         request.getRequestDispatcher(
                 "/WEB-INF/views/agent/reservations.jsp"
