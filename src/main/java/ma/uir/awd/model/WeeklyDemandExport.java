@@ -15,13 +15,10 @@ import java.util.stream.Collectors;
 import ma.uir.awd.dao.WeeklyRentalDemandDao;
 import ma.uir.awd.dao.WeeklyRentalDemandDao.DemandHistory;
 import ma.uir.awd.dao.WeeklyRentalDemandDao.WeeklyDemand;
+import ma.uir.awd.dao.WeeklyRentalDemandDao.Source;
 import ma.uir.awd.model.ForecastEligibility.CategoryResult;
 
 public final class WeeklyDemandExport {
-
-    private static final Path OUTPUT = Path.of(
-            "target", "forecast-real", "weekly_demand.csv"
-    );
 
     private WeeklyDemandExport() {
     }
@@ -38,10 +35,11 @@ public final class WeeklyDemandExport {
                 ? LocalDate.now()
                 : LocalDate.parse(args[0]);
 
-        System.out.println(
-                "=== RENTIQUE REAL DEMAND AUDIT ==="
-        );
-        System.out.println("Source: MYSQL_ACTUAL_RENTALS");
+        Source source = WeeklyRentalDemandDao.source();
+        Path output = Path.of("target", source == Source.MYSQL_SEEDED_DEMO
+                ? "forecast-seeded-demo" : "forecast-real", "weekly_demand.csv");
+        System.out.println("=== RENTIQUE DATABASE DEMAND AUDIT ===");
+        System.out.println("Source: " + source);
         System.out.println("As-of date: " + asOf);
 
         DemandHistory history =
@@ -51,7 +49,7 @@ public final class WeeklyDemandExport {
                 ForecastEligibility.evaluate(history);
 
         System.out.println(
-                "Actual rentals: " + history.totalRentals()
+                "Recorded rentals: " + history.totalRentals()
         );
         System.out.println(
                 "Weekly observations: "
@@ -84,7 +82,7 @@ public final class WeeklyDemandExport {
         if (eligible.isEmpty()) {
             // Prevent an older export from being mistaken
             // for the result of this ineligible run.
-            Files.deleteIfExists(OUTPUT);
+            Files.deleteIfExists(output);
 
             System.out.println();
             System.out.println("STATUS: INSUFFICIENT_DATA");
@@ -93,19 +91,19 @@ public final class WeeklyDemandExport {
                     + "and >= 104 complete weeks"
             );
             System.out.println(
-                    "No real-data training CSV exported."
+                    "No training CSV exported."
             );
             return;
         }
 
-        write(OUTPUT, eligible);
+        write(output, eligible, source);
 
         System.out.println();
         System.out.println("STATUS: ELIGIBLE");
         System.out.println("Eligible categories: " + eligible.size());
         System.out.println("Exported observations: "
                 + eligible.values().stream().mapToInt(List::size).sum());
-        System.out.println("Output: " + OUTPUT);
+        System.out.println("Output: " + output);
     }
 
     static Map<Long, List<WeeklyDemand>> eligibleSeries(DemandHistory history) {
@@ -129,7 +127,7 @@ public final class WeeklyDemandExport {
         return grouped;
     }
 
-    static void write(Path output, Map<Long, List<WeeklyDemand>> eligible) throws IOException {
+    static void write(Path output, Map<Long, List<WeeklyDemand>> eligible, Source source) throws IOException {
         Files.createDirectories(output.toAbsolutePath().getParent());
         try (var writer = Files.newBufferedWriter(output, StandardCharsets.UTF_8)) {
             writer.write("week_start,category_id,category_name,rental_starts,data_source");
@@ -138,7 +136,7 @@ public final class WeeklyDemandExport {
                 for (WeeklyDemand row : rows) {
                     writer.write(row.weekStart() + "," + row.categoryId() + ","
                             + escapeCsv(row.categoryName()) + "," + row.rentalStarts()
-                            + ",MYSQL_ACTUAL_RENTALS");
+                            + "," + source.name());
                     writer.newLine();
                 }
             }

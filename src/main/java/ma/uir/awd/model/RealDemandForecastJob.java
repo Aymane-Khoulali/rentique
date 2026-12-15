@@ -25,6 +25,7 @@ import ma.uir.awd.dao.PublishedDemandForecastDao.Candidate;
 import ma.uir.awd.dao.WeeklyRentalDemandDao;
 import ma.uir.awd.dao.WeeklyRentalDemandDao.DemandHistory;
 import ma.uir.awd.dao.WeeklyRentalDemandDao.WeeklyDemand;
+import ma.uir.awd.dao.WeeklyRentalDemandDao.Source;
 
 public final class RealDemandForecastJob {
 
@@ -40,6 +41,7 @@ public final class RealDemandForecastJob {
             throw new IllegalArgumentException("Usage: RealDemandForecastJob <python-executable>");
         }
         try {
+            System.out.println("Training source: " + WeeklyRentalDemandDao.source());
             Result result = run(Path.of(args[0]), Path.of("ml/evaluate_real_demand.py"));
             if (result.evaluated() == 0) {
                 System.out.println("STATUS: INSUFFICIENT_DATA");
@@ -53,31 +55,33 @@ public final class RealDemandForecastJob {
     }
 
     public static Result run(Path python, Path evaluator) throws IOException, InterruptedException {
+        Source source = WeeklyRentalDemandDao.source();
         DemandHistory history = WeeklyRentalDemandDao.extract(LocalDate.now());
         var eligible = WeeklyDemandExport.eligibleSeries(history);
         if (eligible.isEmpty()) {
             return new Result(0, 0);
         }
 
-        var candidates = evaluate(python, evaluator, eligible, history.lastCompleteWeekStart());
+        var candidates = evaluate(python, evaluator, eligible, history.lastCompleteWeekStart(), source);
         if (Thread.currentThread().isInterrupted()) {
             throw new InterruptedException("Forecast training was interrupted before publication");
         }
         int published = PublishedDemandForecastDao.publish(candidates, LocalDateTime.now(Clock.systemUTC()),
-                () -> !Thread.currentThread().isInterrupted() && eligible.equals(
+                () -> !Thread.currentThread().isInterrupted() && source == WeeklyRentalDemandDao.source() && eligible.equals(
                         WeeklyDemandExport.eligibleSeries(WeeklyRentalDemandDao.extract(LocalDate.now()))));
         return new Result(candidates.size(), published);
     }
 
     private static List<Candidate> evaluate(Path python, Path evaluator, Map<Long, List<WeeklyDemand>> series,
-                                            LocalDate lastWeek) throws IOException, InterruptedException {
+                                            LocalDate lastWeek, Source trainingSource) throws IOException, InterruptedException {
         Path work = Files.createTempDirectory("rentique-real-evaluation-");
         Path source = work.resolve("history.csv");
         Path output = work.resolve("report.tsv");
         try {
-            WeeklyDemandExport.write(source, series);
+            WeeklyDemandExport.write(source, series, trainingSource);
             ProcessBuilder command = new ProcessBuilder(python.toAbsolutePath().toString(), "-B",
-                    evaluator.toAbsolutePath().toString(), "--publication-tsv", source.toString());
+                    evaluator.toAbsolutePath().toString(), "--publication-tsv",
+                    "--training-source", trainingSource.name(), source.toString());
             command.redirectOutput(output.toFile());
             command.redirectError(ProcessBuilder.Redirect.INHERIT);
             for (String key : List.of("DB_HOST", "DB_PORT", "DB_NAME", "DB_USER", "DB_PASSWORD")) {

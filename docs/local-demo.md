@@ -81,3 +81,38 @@ window. A pickup in the current incomplete week does not increase the count show
 for historical complete weeks on the forecasting page.
 
 After checking the invoice, press **Ctrl+C** in the launcher terminal to stop Tomcat and MySQL.
+
+## Demonstrate forecasting with seeded history
+
+From a fresh demo clone, set up the local evaluator and start the launcher with the
+seed enabled:
+
+```sh
+python3 -m venv .venv-ml
+.venv-ml/bin/python -m pip install numpy pandas scikit-learn
+bash scripts/run-isolated-demo.sh --seed-history
+```
+
+The launcher imports generated rows into its temporary MySQL database after Flyway.
+It reports counts for 156 complete Monday–Sunday weeks. The forecast eligibility
+check discards the first week, leaving 155 weeks for each seeded category. The
+generator uses a repeatable random seed and accepts an explicit `--as-of YYYY-MM-DD`
+date when reproducing a particular dataset.
+
+| Series | Generated patterns |
+| --- | --- |
+| Economy | July demand peak, more Friday and Saturday starts |
+| Family SUV | August demand peak, more Friday and Saturday starts |
+| Business | October demand peak, more Monday to Wednesday starts |
+
+All three series have a modest annual trend and random variation. Repeat customers
+have different booking weights. Fleet assignments use distinct cars within each week.
+The seed also creates completed reservations, returns, and corresponding invoices.
+Those rows represent fictional activity. The launcher deletes the database at exit.
+
+Register and promote the operator as described above. Open **Administration →
+Demand Forecasting** and select **Run retraining**. The dashboard marks the input
+as **SYNTHETIC DEMO DATABASE**. The model job reads the reservation and rental rows
+through the same MySQL DAO used for operational history. Review the selected model
+and the best baseline’s MAE and RMSE after training. If you run the ordinary launcher without
+the seed, the original zero-history walkthrough still applies.
