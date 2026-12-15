@@ -1,55 +1,5 @@
 <%@ page pageEncoding="UTF-8" %>
-<%@ page import="ma.uir.awd.web.security.WebSessionSecurity" %>
-<%@ page import="ma.uir.awd.config.HibernateUtil" %>
-<%@ page import="ma.uir.awd.entity.User" %>
-<%@ page import="org.hibernate.Session" %>
-
-<%
-Long navUserId = WebSessionSecurity.currentUserId(request);
-
-User.Role navRole = null;
-
-if (navUserId != null) {
-
-    Object verifiedRole =
-            request.getAttribute("authenticatedUserRole");
-
-    Object verifiedId =
-            request.getAttribute("authenticatedUserId");
-
-    if (verifiedRole instanceof User.Role
-            && navUserId.equals(verifiedId)) {
-
-        // Protected pages have already verified this user.
-        navRole = (User.Role) verifiedRole;
-
-    } else {
-
-        // Public pages do not pass through AuthorizationFilter.
-        try (Session navDbSession =
-                HibernateUtil.getSessionFactory().openSession()) {
-
-            User navUser = navDbSession.get(
-                    User.class,
-                    navUserId
-            );
-
-            if (navUser != null && navUser.isActive()) {
-                navRole = navUser.getRole();
-            }
-        }
-    }
-}
-
-boolean navSignedIn = navRole != null;
-
-boolean navCustomer =
-        navRole == User.Role.CUSTOMER;
-
-boolean navStaff =
-        navRole == User.Role.AGENT
-        || navRole == User.Role.ADMIN;
-%>
+<%@ taglib prefix="nav" uri="http://java.sun.com/jsp/jstl/core" %>
 
 <a class="skip-link" href="#main-content">
     Skip to main content
@@ -82,7 +32,7 @@ boolean navStaff =
                 About
             </a>
 
-            <% if (navRole == User.Role.ADMIN) { %>
+            <nav:if test="${requestScope.navigationRole eq 'ADMIN'}">
                 <details class="admin-nav-dropdown">
                     <summary class="nav-link">
                         Administration
@@ -112,9 +62,9 @@ boolean navStaff =
                         </a>
                     </div>
                 </details>
-            <% } %>
+            </nav:if>
 
-            <% if (navStaff) { %>
+            <nav:if test="${requestScope.navigationRole eq 'AGENT' or requestScope.navigationRole eq 'ADMIN'}">
 
                 <a href="${pageContext.request.contextPath}/agent/reservations"
                    class="nav-link">
@@ -131,29 +81,30 @@ boolean navStaff =
                     Invoices
                 </a>
 
-            <% } %>
+            </nav:if>
 
         </nav>
 
         <div class="nav-actions">
 
-            <% if (navCustomer) { %>
+            <nav:if test="${requestScope.navigationRole eq 'CUSTOMER'}">
 
                 <a class="btn btn-outline"
                    href="${pageContext.request.contextPath}/customer/reservations">
                     My Reservations
                 </a>
 
-            <% } %>
+            </nav:if>
 
-            <% if (navSignedIn) { %>
+            <nav:choose>
+                <nav:when test="${not empty requestScope.navigationRole}">
 
                 <form method="post"
                       action="${pageContext.request.contextPath}/logout">
 
                     <input type="hidden"
                            name="_csrf"
-                           value="<%= WebSessionSecurity.csrfToken(request) %>">
+                           value="<nav:out value="${requestScope.navigationCsrfToken}"/>">
 
                     <button class="btn btn-outline"
                             type="submit">
@@ -162,14 +113,16 @@ boolean navStaff =
 
                 </form>
 
-            <% } else { %>
+                </nav:when>
+                <nav:otherwise>
 
                 <a class="btn btn-outline"
                    href="${pageContext.request.contextPath}/login">
                     Sign In
                 </a>
 
-            <% } %>
+                </nav:otherwise>
+            </nav:choose>
 
             <button
                 class="mobile-menu-toggle"
@@ -205,15 +158,15 @@ boolean navStaff =
             About
         </a>
 
-        <% if (navCustomer) { %>
+        <nav:if test="${requestScope.navigationRole eq 'CUSTOMER'}">
 
             <a href="${pageContext.request.contextPath}/customer/reservations">
                 My Reservations
             </a>
 
-        <% } %>
+        </nav:if>
 
-        <% if (navRole == User.Role.ADMIN) { %>
+        <nav:if test="${requestScope.navigationRole eq 'ADMIN'}">
                 <a href="${pageContext.request.contextPath}/admin/vehicles"
                    class="nav-link">
                     Fleet Management
@@ -234,9 +187,9 @@ boolean navStaff =
                    class="nav-link">
                     Demand Forecasting
                 </a>
-            <% } %>
+        </nav:if>
 
-            <% if (navStaff) { %>
+            <nav:if test="${requestScope.navigationRole eq 'AGENT' or requestScope.navigationRole eq 'ADMIN'}">
 
             <a href="${pageContext.request.contextPath}/agent/reservations">
                 Staff Reservations
@@ -250,16 +203,17 @@ boolean navStaff =
                 Invoices
             </a>
 
-        <% } %>
+            </nav:if>
 
-        <% if (navSignedIn) { %>
+        <nav:choose>
+            <nav:when test="${not empty requestScope.navigationRole}">
 
             <form method="post"
                   action="${pageContext.request.contextPath}/logout">
 
                 <input type="hidden"
                        name="_csrf"
-                       value="<%= WebSessionSecurity.csrfToken(request) %>">
+                       value="<nav:out value="${requestScope.navigationCsrfToken}"/>">
 
                 <button type="submit"
                         class="btn btn-outline">
@@ -268,13 +222,15 @@ boolean navStaff =
 
             </form>
 
-        <% } else { %>
+            </nav:when>
+            <nav:otherwise>
 
             <a href="${pageContext.request.contextPath}/login">
                 Sign In
             </a>
 
-        <% } %>
+            </nav:otherwise>
+        </nav:choose>
 
     </nav>
 
