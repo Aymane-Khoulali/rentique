@@ -1,13 +1,13 @@
 <%@ page contentType="text/html; charset=UTF-8" pageEncoding="UTF-8" %>
 <%@ page import="java.util.List" %>
-<%@ page import="ma.uir.awd.web.servlet.AdminForecastingServlet.DemoForecast" %>
-<%@ page import="ma.uir.awd.dao.PublishedDemandForecastDao.ModelSummary" %>
-<%@ page import="ma.uir.awd.dao.PublishedDemandForecastDao.Published" %>
+<%@ page import="ma.uir.awd.metier.service.IForecastMetier.DemoForecast" %>
+<%@ page import="ma.uir.awd.metier.service.IForecastMetier.ModelSummary" %>
+<%@ page import="ma.uir.awd.metier.service.IForecastMetier.PublishedForecast" %>
 <%@ page import="ma.uir.awd.metier.service.ForecastPricingService.Policy" %>
 <%@ page import="ma.uir.awd.metier.service.ForecastPricingService.Recommendation" %>
 <%@ page import="ma.uir.awd.metier.service.ForecastPricingService.Signal" %>
-<%@ page import="ma.uir.awd.metier.service.ForecastRetraining.Status" %>
-<%@ page import="ma.uir.awd.metier.service.ForecastRetraining.State" %>
+<%@ page import="ma.uir.awd.metier.service.IForecastMetier.RetrainingStatus" %>
+<%@ page import="ma.uir.awd.metier.service.IForecastMetier.RetrainingState" %>
 <%@ include file="../admin-values.jspf" %>
 <jsp:include page="/WEB-INF/views/shared/header.jsp">
     <jsp:param name="pageTitle" value="Demand Forecasting | Rentique" />
@@ -47,7 +47,7 @@
 
             <section class="card card-body" aria-labelledby="retraining-heading">
                 <h2 id="retraining-heading">Retraining</h2>
-                <% Status retraining = (Status) request.getAttribute("retrainingStatus");
+                <% RetrainingStatus retraining = (RetrainingStatus) request.getAttribute("retrainingStatus");
                    if (retraining == null) { %>
                     <p>Browser retraining is disabled on this deployment. Run the forecasting job from the CLI.</p>
                 <% } else { %>
@@ -65,7 +65,7 @@
                                     java.time.temporal.ChronoUnit.SECONDS) %></time>
                         <% } %>
                     </p>
-                    <% if (retraining.state() != State.RUNNING) { %>
+                    <% if (retraining.state() != RetrainingState.RUNNING) { %>
                         <form method="post" action="${pageContext.request.contextPath}/admin/forecasting/retrain">
                             <input type="hidden" name="_csrf"
                                    value="<%= html((String) request.getAttribute("forecastCsrfToken")) %>">
@@ -91,10 +91,10 @@
                             </thead>
                             <tbody>
                             <% for (Object row : (List<?>) request.getAttribute("publishedForecasts")) {
-                                   Published forecast = (Published) row;
+                                   PublishedForecast forecast = (PublishedForecast) row;
                             %>
                                 <tr>
-                                    <td><%= html(forecast.model().categoryName()) %></td>
+                                    <td><%= html(forecast.categoryName()) %></td>
                                     <td><time datetime="<%= forecast.weekStart() %>"><%= forecast.weekStart() %></time></td>
                                     <td><%= forecast.rentals() %></td>
                                 </tr>

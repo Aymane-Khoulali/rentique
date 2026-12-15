@@ -1,4 +1,4 @@
-package ma.uir.awd.model;
+package ma.uir.awd.metier.service;
 
 import java.time.LocalDate;
 import java.time.temporal.ChronoUnit;

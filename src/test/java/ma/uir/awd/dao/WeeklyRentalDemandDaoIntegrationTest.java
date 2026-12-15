@@ -1,5 +1,6 @@
 package ma.uir.awd.dao;
 
+import java.io.IOException;
 import java.math.BigDecimal;
 import java.time.DayOfWeek;
 import java.time.LocalDate;
@@ -11,12 +12,15 @@ import ma.uir.awd.config.DatabaseConfig;
 import ma.uir.awd.config.HibernateUtil;
 import ma.uir.awd.dao.WeeklyRentalDemandDao.WeeklyDemand;
 import ma.uir.awd.metier.service.ForecastPricingService;
+import ma.uir.awd.metier.service.IForecastMetier;
+import ma.uir.awd.metier.service.IForecastMetier.HistoryStatus;
+import ma.uir.awd.metier.service.impl.ForecastMetierImpl;
 
 public final class WeeklyRentalDemandDaoIntegrationTest {
 
     private WeeklyRentalDemandDaoIntegrationTest() {}
 
-    public static void main(String[] args) {
+    public static void main(String[] args) throws IOException {
         if (!"rentique_forecast_fixture".equals(DatabaseConfig.load().get("DB_NAME"))) {
             throw new IllegalStateException("Run with scripts/test-weekly-demand-dao.sh");
         }
@@ -55,7 +59,7 @@ public final class WeeklyRentalDemandDaoIntegrationTest {
         }
     }
 
-    private static void verifyPublishedForecasts() {
+    private static void verifyPublishedForecasts() throws IOException {
         LocalDate lastWeek = LocalDate.now().with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY))
                 .minusWeeks(1);
         var forecasts = PublishedDemandForecastDao.findCurrent(lastWeek, Set.of(44L), WeeklyRentalDemandDao.Source.MYSQL_ACTUAL_RENTALS);
@@ -91,6 +95,17 @@ public final class WeeklyRentalDemandDaoIntegrationTest {
                 "Published forecasts are limited to eligible category IDs");
         require(PublishedDemandForecastDao.findCurrent(lastWeek.plusWeeks(1), Set.of(44L), WeeklyRentalDemandDao.Source.MYSQL_ACTUAL_RENTALS).isEmpty(),
                 "Published forecasts from older history do not appear in the current horizon");
+
+        try (IForecastMetier metier = new ForecastMetierImpl()) {
+            var dashboard = metier.dashboard();
+            require(dashboard.status() == HistoryStatus.READY && !dashboard.seededHistory()
+                            && dashboard.eligibleCategories() == 1 && dashboard.forecasts().size() == 4,
+                    "Métier dashboard exposes the eligible fixture forecast through its interface");
+            require(dashboard.models().size() == 1 && dashboard.models().get(0).version().equals(model.version()),
+                    "Métier dashboard exposes the published model summary");
+            require(dashboard.demoForecasts().size() == 12, "Fixed demo data remains separate");
+        }
+        System.out.println("Forecast Métier dashboard checks passed");
     }
 
     private static WeeklyDemand demand(long id, String name, String week, long starts) {

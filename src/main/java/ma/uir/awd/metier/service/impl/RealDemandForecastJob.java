@@ -1,4 +1,4 @@
-package ma.uir.awd.model;
+package ma.uir.awd.metier.service.impl;
 
 import java.io.IOException;
 import java.math.BigDecimal;

@@ -1,4 +1,4 @@
-package ma.uir.awd.model;
+package ma.uir.awd.metier.service.impl;
 
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
@@ -16,7 +16,8 @@ import ma.uir.awd.dao.WeeklyRentalDemandDao;
 import ma.uir.awd.dao.WeeklyRentalDemandDao.DemandHistory;
 import ma.uir.awd.dao.WeeklyRentalDemandDao.WeeklyDemand;
 import ma.uir.awd.dao.WeeklyRentalDemandDao.Source;
-import ma.uir.awd.model.ForecastEligibility.CategoryResult;
+import ma.uir.awd.metier.service.ForecastEligibility;
+import ma.uir.awd.metier.service.ForecastEligibility.CategoryResult;
 
 public final class WeeklyDemandExport {
 
