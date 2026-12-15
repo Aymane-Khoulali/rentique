@@ -19,8 +19,10 @@ import ma.uir.awd.entity.Invoice;
 import ma.uir.awd.entity.User;
 import ma.uir.awd.entity.Vehicle;
 import ma.uir.awd.entity.VehicleCategory;
+import ma.uir.awd.metier.service.IAgencySettingsMetier;
 import ma.uir.awd.metier.service.InvoiceService;
 import ma.uir.awd.metier.service.RentalService;
+import ma.uir.awd.metier.service.impl.AgencySettingsMetierImpl;
 import ma.uir.awd.metier.service.impl.HibernateInvoiceService;
 import ma.uir.awd.metier.service.impl.HibernateRentalService;
 import ma.uir.awd.metier.service.impl.HibernateReservationService;
@@ -70,8 +72,11 @@ public final class HibernateInvoiceGenerationServiceTest {
         boolean createdSettings = false;
         int passed = 0;
 
-        BigDecimal vatRate;
-        BigDecimal lateRate;
+        BigDecimal originalVat = null;
+        BigDecimal originalLateFee = null;
+        BigDecimal vatRate = new BigDecimal("17.50");
+        BigDecimal lateRate = new BigDecimal("42.25");
+        IAgencySettingsMetier billing = new AgencySettingsMetierImpl();
 
         LocalDateTime pickup =
                 LocalDateTime.of(2027, 9, 10, 10, 0);
@@ -113,8 +118,8 @@ public final class HibernateInvoiceGenerationServiceTest {
                             "Billing settings missing"
                     );
 
-                    vatRate = settings.getVatRate();
-                    lateRate = settings.getLateFeePerDay();
+                    originalVat = settings.getVatRate();
+                    originalLateFee = settings.getLateFeePerDay();
 
                     VehicleCategory category =
                             new VehicleCategory(
@@ -267,6 +272,20 @@ public final class HibernateInvoiceGenerationServiceTest {
             System.out.println(
                     "PASS: Invoicing active rental rejected"
             );
+
+            boolean invalidRateRejected = false;
+            try {
+                billing.saveBillingRates("18.123", "30.00");
+            } catch (IllegalArgumentException expected) {
+                invalidRateRejected = true;
+            }
+            AgencySettings before = billing.findCurrent();
+            require(invalidRateRejected && before.getVatRate().compareTo(originalVat) == 0
+                            && before.getLateFeePerDay().compareTo(originalLateFee) == 0,
+                    "Invalid settings changed saved rates");
+            billing.saveBillingRates(vatRate.toPlainString(), lateRate.toPlainString());
+            passed++;
+            System.out.println("PASS: Billing rates updated after validating both inputs");
 
             // Two staff requests try to complete the same return.
             ExecutorService executor =
@@ -448,6 +467,16 @@ public final class HibernateInvoiceGenerationServiceTest {
                 );
             }
 
+            billing.saveBillingRates("9.00", "14.00");
+            try (Session session = factory.openSession()) {
+                Invoice issued = session.get(Invoice.class, invoiceId);
+                require(issued.getVatRateSnapshot().compareTo(vatRate) == 0
+                                && issued.getLateFeeRateSnapshot().compareTo(lateRate) == 0,
+                        "Editing billing settings changed an issued invoice");
+            }
+            passed++;
+            System.out.println("PASS: Issued invoice keeps its rates after settings change");
+
             require(
                     invoiceId.equals(
                             invoices.getInvoiceIdForRental(rentalId)),
@@ -486,8 +515,8 @@ public final class HibernateInvoiceGenerationServiceTest {
             passed++;
             System.out.println("PASS: Duplicate invoice rejected");
 
-            require(passed == 17,
-                    "Expected 17 checks; found " + passed);
+            require(passed == 19,
+                    "Expected 19 checks; found " + passed);
 
         } finally {
             try {
@@ -516,6 +545,10 @@ public final class HibernateInvoiceGenerationServiceTest {
                                         "agency_settings",
                                         settingsId
                                 );
+                            } else {
+                                AgencySettings settings = session.get(AgencySettings.class, settingsId);
+                                settings.setVatRate(originalVat);
+                                settings.setLateFeePerDay(originalLateFee);
                             }
 
                             tx.commit();
