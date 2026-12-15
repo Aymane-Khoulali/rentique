@@ -66,7 +66,7 @@ public final class RealDemandForecastJob {
         if (Thread.currentThread().isInterrupted()) {
             throw new InterruptedException("Forecast training was interrupted before publication");
         }
-        int published = PublishedDemandForecastDao.publish(candidates, LocalDateTime.now(Clock.systemUTC()),
+        int published = PublishedDemandForecastDao.publish(candidates, LocalDateTime.now(Clock.systemUTC()), source,
                 () -> !Thread.currentThread().isInterrupted() && source == WeeklyRentalDemandDao.source() && eligible.equals(
                         WeeklyDemandExport.eligibleSeries(WeeklyRentalDemandDao.extract(LocalDate.now()))));
         return new Result(candidates.size(), published);
@@ -106,7 +106,7 @@ public final class RealDemandForecastJob {
             List<Candidate> candidates = new ArrayList<>();
             for (String line : Files.readAllLines(output, StandardCharsets.UTF_8)) {
                 String[] fields = line.split("\t", -1);
-                if (fields.length != 10 + PublishedDemandForecastDao.HORIZON) {
+                if (fields.length != 11 + PublishedDemandForecastDao.HORIZON) {
                     throw new IOException("Unexpected forecast evaluator output");
                 }
                 long category = Long.parseLong(fields[0]);
@@ -123,12 +123,16 @@ public final class RealDemandForecastJob {
                 }
 
                 List<BigDecimal> predictions = new ArrayList<>();
-                for (int i = 10; i < fields.length; i++) {
+                for (int i = 10; i < fields.length - 1; i++) {
                     predictions.add(decimal(fields[i], 2));
+                }
+                String payload = fields[fields.length - 1];
+                if (payload.isBlank() || payload.length() > 4096) {
+                    throw new IOException("Missing or oversized fitted forecast model");
                 }
                 candidates.add(new Candidate(category, digest(rows), fields[1], first, trainEnd, testStart,
                         lastWeek, decimal(fields[6], 4), decimal(fields[7], 4), decimal(fields[8], 4),
-                        decimal(fields[9], 4), List.copyOf(predictions)));
+                        decimal(fields[9], 4), List.copyOf(predictions), payload));
             }
             if (!expected.isEmpty()) {
                 throw new IOException("Forecast evaluation omitted eligible categories");

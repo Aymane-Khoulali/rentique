@@ -16,6 +16,7 @@ import org.hibernate.LockMode;
 import org.hibernate.Session;
 
 import ma.uir.awd.config.HibernateUtil;
+import ma.uir.awd.dao.WeeklyRentalDemandDao.Source;
 import ma.uir.awd.entity.DemandForecast;
 import ma.uir.awd.entity.ForecastModel;
 import ma.uir.awd.entity.ForecastModel.Status;
@@ -24,13 +25,15 @@ import ma.uir.awd.entity.VehicleCategory;
 public final class PublishedDemandForecastDao {
 
     public static final int HORIZON = 4;
-    private static final String VERSION_PREFIX = "actual-demand-v1-";
+    private static final String ACTUAL_PREFIX = "actual-demand-";
+    private static final String DEMO_PREFIX = "seeded-demand-";
+    private static final String MODEL_VERSION = "v2-";
 
     public record Candidate(long categoryId, String historyDigest, String algorithm,
                             LocalDate firstWeek, LocalDate trainEnd, LocalDate testStart,
                             LocalDate lastWeek, BigDecimal mae, BigDecimal rmse,
                             BigDecimal baselineMae, BigDecimal baselineRmse,
-                            List<BigDecimal> predictions) {}
+                            List<BigDecimal> predictions, String payload) {}
 
     public record ModelSummary(String categoryName, String version, String algorithm,
                                LocalDate trainingStart, LocalDate trainingEnd,
@@ -41,10 +44,16 @@ public final class PublishedDemandForecastDao {
     public record Published(long categoryId, boolean categoryActive, LocalDate weekStart,
                             BigDecimal rentals, ModelSummary model) {}
 
+    public record StoredPrediction(String modelVersion, String payload, LocalDate weekStart, BigDecimal rentals) {}
+
     private PublishedDemandForecastDao() {}
 
+    private static String versionPrefix(Source source) {
+        return source == Source.MYSQL_SEEDED_DEMO ? DEMO_PREFIX : ACTUAL_PREFIX;
+    }
+
     public static int publish(List<Candidate> candidates, LocalDateTime generatedAt,
-                              BooleanSupplier historyIsCurrent) {
+                              Source source, BooleanSupplier historyIsCurrent) {
         try (Session session = HibernateUtil.getSessionFactory().openSession()) {
             var transaction = session.beginTransaction();
             try {
@@ -64,7 +73,7 @@ public final class PublishedDemandForecastDao {
 
                 int changed = 0;
                 for (var entry : locked.entrySet()) {
-                    if (publishCategory(session, entry.getValue(), entry.getKey(), generatedAt)) {
+                    if (publishCategory(session, entry.getValue(), entry.getKey(), generatedAt, source)) {
                         changed++;
                     }
                 }
@@ -80,22 +89,23 @@ public final class PublishedDemandForecastDao {
     }
 
     private static boolean publishCategory(Session session, VehicleCategory category, Candidate candidate,
-                                           LocalDateTime generatedAt) {
+                                           LocalDateTime generatedAt, Source source) {
         List<ForecastModel> ready = session.createQuery("""
-                from ForecastModel model where model.status = :status and model.modelVersion like :prefix
+                from ForecastModel model where model.status = :status and (model.modelVersion like :actual or model.modelVersion like :demo)
                     and exists (select 1 from DemandForecast forecast
                         where forecast.forecastModel.id = model.id and forecast.category.id = :category)
                 """, ForecastModel.class)
                 .setParameter("category", candidate.categoryId())
                 .setParameter("status", Status.READY)
-                .setParameter("prefix", VERSION_PREFIX + "%")
+                .setParameter("actual", ACTUAL_PREFIX + "%")
+                .setParameter("demo", DEMO_PREFIX + "%")
                 .setLockMode(LockModeType.PESSIMISTIC_WRITE)
                 .list();
         if (ready.stream().anyMatch(model -> model.getTestEndDate().isAfter(candidate.lastWeek()))) {
             return false;
         }
 
-        String version = VERSION_PREFIX + candidate.categoryId() + "-" + candidate.historyDigest();
+        String version = versionPrefix(source) + MODEL_VERSION + candidate.categoryId() + "-" + candidate.historyDigest();
         ForecastModel model = session.createQuery(
                         "from ForecastModel where modelVersion = :version", ForecastModel.class)
                 .setParameter("version", version)
@@ -109,6 +119,7 @@ public final class PublishedDemandForecastDao {
             model = new ForecastModel(version, candidate.algorithm(), null, candidate.firstWeek(),
                     candidate.trainEnd(), candidate.testStart(), candidate.lastWeek(),
                     generatedAt, Status.TRAINING);
+            model.setModelPayload(candidate.payload());
             model.setMae(candidate.mae());
             model.setRmse(candidate.rmse());
             model.setBaselineMae(candidate.baselineMae());
@@ -125,7 +136,7 @@ public final class PublishedDemandForecastDao {
         return true;
     }
 
-    public static List<Published> findCurrent(LocalDate lastCompleteWeek, Set<Long> eligibleIds) {
+    public static List<Published> findCurrent(LocalDate lastCompleteWeek, Set<Long> eligibleIds, Source source) {
         if (eligibleIds.isEmpty()) {
             return List.of();
         }
@@ -133,12 +144,14 @@ public final class PublishedDemandForecastDao {
             return session.createQuery("""
                     select forecast.forecastWeekStart, forecast.predictedRentals, category, model
                     from DemandForecast forecast join forecast.forecastModel model join forecast.category category
-                    where model.status = :status and model.modelVersion like :prefix
+                    where model.status = :status and (model.modelVersion like :prefix or (:seeded = true and model.modelVersion like :legacy))
                         and model.testEndDate = :lastWeek and category.id in (:eligibleIds)
                     order by category.name, category.id, forecast.forecastWeekStart
                     """, Object[].class)
                     .setParameter("status", Status.READY)
-                    .setParameter("prefix", VERSION_PREFIX + "%")
+                    .setParameter("prefix", versionPrefix(source) + "%")
+                    .setParameter("seeded", source == Source.MYSQL_SEEDED_DEMO)
+                    .setParameter("legacy", ACTUAL_PREFIX + "v1-%")
                     .setParameter("lastWeek", lastCompleteWeek)
                     .setParameterList("eligibleIds", eligibleIds)
                     .list().stream()
@@ -155,4 +168,22 @@ public final class PublishedDemandForecastDao {
                     .toList();
         }
     }
+
+    public static List<StoredPrediction> loadSavedPredictions(Source source) {
+        try (Session session = HibernateUtil.getSessionFactory().openSession()) {
+            return session.createQuery("""
+                    select model.modelVersion, model.modelPayload, forecast.forecastWeekStart, forecast.predictedRentals
+                    from DemandForecast forecast join forecast.forecastModel model
+                    where model.status = :status and model.modelVersion like :prefix
+                    order by model.id, forecast.forecastWeekStart
+                    """, Object[].class)
+                    .setParameter("status", Status.READY)
+                    .setParameter("prefix", versionPrefix(source) + MODEL_VERSION + "%")
+                    .list().stream()
+                    .map(row -> new StoredPrediction((String) row[0], (String) row[1], (LocalDate) row[2],
+                            (BigDecimal) row[3]))
+                    .toList();
+        }
+    }
+
 }
