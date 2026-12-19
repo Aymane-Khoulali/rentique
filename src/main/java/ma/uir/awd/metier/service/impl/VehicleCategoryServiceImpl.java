@@ -1,9 +1,11 @@
 package ma.uir.awd.metier.service.impl;
 
+import ma.uir.awd.dao.QueryKey;
+
 import java.util.List;
 
-import org.hibernate.LockMode;
-import org.hibernate.Session;
+import ma.uir.awd.dao.IDataSession.Lock;
+import ma.uir.awd.dao.IDataSession;
 
 import ma.uir.awd.entity.Rental;
 import ma.uir.awd.entity.Reservation;
@@ -23,7 +25,7 @@ public final class VehicleCategoryServiceImpl implements VehicleCategoryService 
     public void updateCategory(Long categoryId, String name, String description) {
         String normalized = VehicleCategoryValidator.normalizeName(name);
         FleetTransactions.run(session -> {
-            VehicleCategory category = requireCategory(session, categoryId, LockMode.PESSIMISTIC_WRITE);
+            VehicleCategory category = requireCategory(session, categoryId, Lock.PESSIMISTIC_WRITE);
             category.setName(normalized);
             category.setDescription(description);
             return null;
@@ -43,24 +45,17 @@ public final class VehicleCategoryServiceImpl implements VehicleCategoryService 
     private void setActive(Long categoryId, boolean active) {
         FleetTransactions.run(session -> {
             VehicleCategory category = requireCategory(
-                    session, categoryId, LockMode.PESSIMISTIC_WRITE);
+                    session, categoryId, Lock.PESSIMISTIC_WRITE);
 
             if (!active) {
-                Long activeRentals = session.createQuery(
-                        "select count(r.id) from Rental r "
-                        + "where r.reservation.vehicle.category.id = :categoryId "
-                        + "and r.status = :status",
+                Long activeRentals = session.query(QueryKey.ACTIVE_RENTAL_COUNT_FOR_CATEGORY,
                         Long.class
                 )
                 .setParameter("categoryId", categoryId)
                 .setParameter("status", Rental.Status.ACTIVE)
                 .getSingleResult();
 
-                Long confirmedBookings = session.createQuery(
-                        "select count(r.id) from Reservation r "
-                        + "where r.vehicle.category.id = :categoryId "
-                        + "and r.status = :status "
-                        + "and r.plannedReturnDate > :now",
+                Long confirmedBookings = session.query(QueryKey.FUTURE_CONFIRMED_COUNT_FOR_CATEGORY,
                         Long.class
                 )
                 .setParameter("categoryId", categoryId)
@@ -82,16 +77,15 @@ public final class VehicleCategoryServiceImpl implements VehicleCategoryService 
 
     @Override
     public List<Long> listCategoryIds() {
-        return FleetTransactions.run(session -> session.createQuery(
-                "select id from VehicleCategory order by id", Long.class).list());
+        return FleetTransactions.run(session -> session.query(QueryKey.CATEGORY_IDS, Long.class).list());
     }
 
     @Override
     public boolean isCategoryActive(Long categoryId) {
-        return FleetTransactions.run(session -> requireCategory(session, categoryId, LockMode.NONE).isActive());
+        return FleetTransactions.run(session -> requireCategory(session, categoryId, Lock.NONE).isActive());
     }
 
-    static VehicleCategory requireCategory(Session session, Long categoryId, LockMode lock) {
+    static VehicleCategory requireCategory(IDataSession session, Long categoryId, Lock lock) {
         VehicleCategoryValidator.validateCategoryId(categoryId);
         VehicleCategory category = session.get(VehicleCategory.class, categoryId, lock);
         if (category == null) {

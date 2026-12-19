@@ -6,14 +6,13 @@ import java.util.List;
 
 import javax.servlet.ServletException;
 import javax.servlet.annotation.WebServlet;
+import ma.uir.awd.metier.service.IApplicationReadMetier;
+import ma.uir.awd.metier.service.impl.ApplicationReadMetierImpl;
 import javax.servlet.http.HttpServlet;
 import javax.servlet.http.HttpServletRequest;
 import javax.servlet.http.HttpServletResponse;
 import javax.servlet.http.HttpSession;
 
-import org.hibernate.Session;
-
-import ma.uir.awd.config.HibernateUtil;
 import ma.uir.awd.entity.Invoice;
 import ma.uir.awd.entity.Rental;
 import ma.uir.awd.metier.service.InvoiceService;
@@ -22,6 +21,7 @@ import ma.uir.awd.web.security.WebSessionSecurity;
 
 @WebServlet("/agent/invoices")
 public final class StaffInvoiceServlet extends HttpServlet {
+    private final IApplicationReadMetier reads = new ApplicationReadMetierImpl();
 
     private static final DateTimeFormatter STAFF_DATE = DateTimeFormatter.ofPattern("dd MMM yyyy, HH:mm");
 
@@ -39,41 +39,10 @@ public final class StaffInvoiceServlet extends HttpServlet {
 
         response.setHeader("Cache-Control", "no-store");
 
-        List<Rental> awaiting;
-        List<Invoice> issued;
 
-        try (Session session =
-                HibernateUtil.getSessionFactory().openSession()) {
+        List<Rental> awaiting = reads.awaitingInvoices();
 
-            awaiting = session.createQuery(
-                    "select r from Rental r "
-                  + "join fetch r.reservation booking "
-                  + "join fetch booking.vehicle "
-                  + "join fetch booking.customer "
-                  + "where r.status = :returned "
-                  + "and not exists ("
-                  + "select i.id from Invoice i "
-                  + "where i.rental.id = r.id"
-                  + ") "
-                  + "order by r.actualReturnAt desc, r.id desc",
-                    Rental.class
-            )
-            .setParameter("returned", Rental.Status.RETURNED)
-            .setMaxResults(100)
-            .getResultList();
-
-            issued = session.createQuery(
-                    "select i from Invoice i "
-                  + "join fetch i.rental rental "
-                  + "join fetch rental.reservation booking "
-                  + "join fetch booking.vehicle "
-                  + "join fetch booking.customer "
-                  + "order by i.issuedAt desc, i.id desc",
-                    Invoice.class
-            )
-            .setMaxResults(100)
-            .getResultList();
-        }
+        List<Invoice> issued = reads.issuedInvoices();
 
         HttpSession webSession = request.getSession(false);
 

@@ -4,8 +4,8 @@ import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
 
-import ma.uir.awd.dao.WeeklyRentalDemandDao.DemandHistory;
-import ma.uir.awd.dao.WeeklyRentalDemandDao.WeeklyDemand;
+import ma.uir.awd.dao.IWeeklyRentalDemandDao.DemandHistory;
+import ma.uir.awd.dao.IWeeklyRentalDemandDao.WeeklyDemand;
 
 import ma.uir.awd.metier.service.ForecastEligibility;
 

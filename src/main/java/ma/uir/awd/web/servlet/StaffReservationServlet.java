@@ -6,14 +6,13 @@ import java.util.List;
 
 import javax.servlet.ServletException;
 import javax.servlet.annotation.WebServlet;
+import ma.uir.awd.metier.service.IApplicationReadMetier;
+import ma.uir.awd.metier.service.impl.ApplicationReadMetierImpl;
 import javax.servlet.http.HttpServlet;
 import javax.servlet.http.HttpServletRequest;
 import javax.servlet.http.HttpServletResponse;
 import javax.servlet.http.HttpSession;
 
-import org.hibernate.Session;
-
-import ma.uir.awd.config.HibernateUtil;
 import ma.uir.awd.entity.Reservation;
 import ma.uir.awd.metier.service.ReservationService;
 import ma.uir.awd.metier.service.impl.HibernateReservationService;
@@ -21,6 +20,7 @@ import ma.uir.awd.web.security.WebSessionSecurity;
 
 @WebServlet("/agent/reservations")
 public final class StaffReservationServlet extends HttpServlet {
+    private final IApplicationReadMetier reads = new ApplicationReadMetierImpl();
 
     private static final DateTimeFormatter STAFF_DATE = DateTimeFormatter.ofPattern("dd MMM yyyy, HH:mm");
 
@@ -38,23 +38,8 @@ public final class StaffReservationServlet extends HttpServlet {
 
         response.setHeader("Cache-Control", "no-store");
 
-        List<Reservation> reservations;
 
-        try (Session session =
-                HibernateUtil.getSessionFactory().openSession()) {
-
-            reservations = session.createQuery(
-                    "select r from Reservation r "
-                  + "join fetch r.customer "
-                  + "join fetch r.vehicle "
-                  + "where r.status = :status "
-                  + "order by r.createdAt asc, r.id asc",
-                    Reservation.class
-            )
-            .setParameter("status", Reservation.Status.PENDING)
-            .setMaxResults(100)
-            .getResultList();
-        }
+        List<Reservation> reservations = reads.staffReservations(java.time.LocalDateTime.now());
 
         HttpSession webSession = request.getSession(false);
 
@@ -65,6 +50,7 @@ public final class StaffReservationServlet extends HttpServlet {
         }
 
         request.setAttribute("reservations", reservations);
+        request.setAttribute("staffNow", java.time.LocalDateTime.now());
 
         request.setAttribute("staffDateFormatter", STAFF_DATE);
 
@@ -90,7 +76,8 @@ public final class StaffReservationServlet extends HttpServlet {
             return;
         }
 
-        if (!"confirm".equals(request.getParameter("action"))) {
+        String action = request.getParameter("action");
+        if (!"confirm".equals(action) && !"cancel".equals(action) && !"expire".equals(action)) {
             response.sendError(
                     HttpServletResponse.SC_BAD_REQUEST,
                     "Unsupported action"
@@ -119,16 +106,19 @@ public final class StaffReservationServlet extends HttpServlet {
         String message;
 
         try {
-            service.confirmReservation(reservationId);
-
-            message = "Reservation #" + reservationId
-                    + " confirmed successfully.";
+            switch (action) {
+                case "confirm" -> service.confirmReservation(reservationId);
+                case "cancel" -> service.cancelReservation(reservationId);
+                case "expire" -> service.expireElapsedReservation(reservationId);
+                default -> throw new IllegalArgumentException("Unsupported action");
+            }
+            message = "Reservation #" + reservationId + " updated successfully.";
 
         } catch (IllegalArgumentException
                  | IllegalStateException exception) {
 
             message = "Reservation #" + reservationId
-                    + " could not be confirmed. "
+                    + " could not be updated. "
                     + "It may no longer be pending or available.";
         }
 

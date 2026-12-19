@@ -8,14 +8,13 @@ import java.util.List;
 
 import javax.servlet.ServletException;
 import javax.servlet.annotation.WebServlet;
+import ma.uir.awd.metier.service.IApplicationReadMetier;
+import ma.uir.awd.metier.service.impl.ApplicationReadMetierImpl;
 import javax.servlet.http.HttpServlet;
 import javax.servlet.http.HttpServletRequest;
 import javax.servlet.http.HttpServletResponse;
 import javax.servlet.http.HttpSession;
 
-import org.hibernate.Session;
-
-import ma.uir.awd.config.HibernateUtil;
 import ma.uir.awd.entity.Rental;
 import ma.uir.awd.entity.Reservation;
 import ma.uir.awd.metier.service.RentalService;
@@ -24,6 +23,7 @@ import ma.uir.awd.web.security.WebSessionSecurity;
 
 @WebServlet("/agent/rentals")
 public final class StaffRentalServlet extends HttpServlet {
+    private final IApplicationReadMetier reads = new ApplicationReadMetierImpl();
 
     private static final DateTimeFormatter STAFF_DATE = DateTimeFormatter.ofPattern("dd MMM yyyy, HH:mm");
 
@@ -43,53 +43,11 @@ public final class StaffRentalServlet extends HttpServlet {
 
         LocalDateTime now = LocalDateTime.now();
 
-        List<Reservation> ready;
-        List<Rental> active;
-        List<Rental> history;
 
-        try (Session session =
-                HibernateUtil.getSessionFactory().openSession()) {
-
-            ready = session.createQuery(
-                    "select r from Reservation r "
-                  + "join fetch r.vehicle v "
-                  + "join fetch r.customer "
-                  + "where r.status = :status "
-                  + "and r.pickupDate <= :now "
-                  + "and r.plannedReturnDate > :now "
-                  + "and v.active = true "
-                  + "and v.status = :vehicleStatus "
-                  + "order by r.pickupDate asc, r.id asc",
-                    Reservation.class
-            )
-            .setParameter("status", Reservation.Status.CONFIRMED)
-            .setParameter("vehicleStatus",
-                    ma.uir.awd.entity.Vehicle.Status.AVAILABLE)
-            .setParameter("now", now)
-            .setMaxResults(100)
-            .getResultList();
-
-            active = session.createQuery(
-                    "select r from Rental r "
-                  + "join fetch r.reservation booking "
-                  + "join fetch booking.vehicle "
-                  + "where r.status = :status "
-                  + "order by r.actualPickupAt desc, r.id desc",
-                    Rental.class
-            )
-            .setParameter("status", Rental.Status.ACTIVE)
-            .setMaxResults(100)
-            .getResultList();
-
-            boolean admin = request.getAttribute("authenticatedUserRole") == ma.uir.awd.entity.User.Role.ADMIN;
-            var historyQuery = session.createQuery(
-                    "select r from Rental r join fetch r.reservation b join fetch b.vehicle "
-                    + "where r.status = :status" + (admin ? "" : " and r.agent.id = :agentId")
-                    + " order by r.actualReturnAt desc, r.id desc", Rental.class)
-                    .setParameter("status", Rental.Status.RETURNED);
-            if (!admin) historyQuery.setParameter("agentId", WebSessionSecurity.currentUserId(request));
-            history = historyQuery.setMaxResults(100).list();
-        }
+        List<Reservation> ready = reads.readyReservations(now);
+        List<Rental> active = reads.activeRentals();
+        boolean admin = request.getAttribute("authenticatedUserRole") == ma.uir.awd.entity.User.Role.ADMIN;
+        List<Rental> history = reads.rentalHistory(WebSessionSecurity.currentUserId(request), admin);
 
         HttpSession webSession = request.getSession(false);
 
@@ -239,6 +197,7 @@ public final class StaffRentalServlet extends HttpServlet {
     }
 
     private static BigDecimal fuel(String value) {
+        if (value == null || value.isBlank()) throw new IllegalArgumentException("Fuel level is required");
         BigDecimal parsed = new BigDecimal(value);
 
         if (parsed.compareTo(BigDecimal.ZERO) < 0

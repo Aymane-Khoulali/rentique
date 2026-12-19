@@ -215,7 +215,26 @@ public final class HibernateReservationLifecycleServiceTest {
                     end.plusDays(1)
             );
 
-            service.expireReservation(secondId);
+            boolean prematureExpirationRejected = false;
+            try {
+                service.expireElapsedReservation(secondId);
+            } catch (IllegalStateException expected) {
+                prematureExpirationRejected = true;
+            }
+            require(prematureExpirationRejected, "Future reservation was expired");
+            passed++;
+            System.out.println("PASS: Staff expiry rejects future reservations");
+
+            service.confirmReservation(secondId);
+            try (Session session = factory.openSession()) {
+                Transaction tx = session.beginTransaction();
+                Reservation noShow = session.get(Reservation.class, secondId);
+                noShow.setPickupDate(LocalDateTime.now().minusDays(2));
+                noShow.setPlannedReturnDate(LocalDateTime.now().minusDays(1));
+                tx.commit();
+            }
+            service.expireElapsedReservation(secondId);
+
 
             try (Session session = factory.openSession()) {
                 Reservation reservation = session.get(
@@ -229,7 +248,7 @@ public final class HibernateReservationLifecycleServiceTest {
             }
             passed++;
             System.out.println(
-                    "PASS: Pending reservation expired"
+                    "PASS: Elapsed confirmed reservation expired"
             );
 
             boolean repeatExpirationRejected = false;
@@ -274,8 +293,8 @@ public final class HibernateReservationLifecycleServiceTest {
                     "PASS: Vehicle reservation listing"
             );
 
-            require(passed == 12,
-                    "Expected 12 checks; got " + passed);
+            require(passed == 13,
+                    "Expected 13 checks; got " + passed);
 
         } finally {
             // Delete only fixtures created by this test.

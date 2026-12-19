@@ -3,9 +3,6 @@ package ma.uir.awd.web.servlet;
 import java.io.IOException;
 import java.util.List;
 
-import org.hibernate.Session;
-
-import ma.uir.awd.config.HibernateUtil;
 import ma.uir.awd.entity.Reservation;
 
 import java.time.LocalDateTime;
@@ -14,6 +11,8 @@ import java.time.format.DateTimeFormatter;
 
 import javax.servlet.ServletException;
 import javax.servlet.annotation.WebServlet;
+import ma.uir.awd.metier.service.IApplicationReadMetier;
+import ma.uir.awd.metier.service.impl.ApplicationReadMetierImpl;
 import javax.servlet.http.HttpServlet;
 import javax.servlet.http.HttpServletRequest;
 import javax.servlet.http.HttpServletResponse;
@@ -24,6 +23,7 @@ import ma.uir.awd.web.security.WebSessionSecurity;
 
 @WebServlet("/customer/reservations")
 public final class CustomerReservationServlet extends HttpServlet {
+    private final IApplicationReadMetier reads = new ApplicationReadMetierImpl();
 
     private static final DateTimeFormatter RESERVATION_DATE =
             DateTimeFormatter.ofPattern("dd MMM yyyy, HH:mm");
@@ -48,22 +48,8 @@ public final class CustomerReservationServlet extends HttpServlet {
             return;
         }
 
-        List<Reservation> history;
 
-        try (Session session =
-                HibernateUtil.getSessionFactory().openSession()) {
-
-            history = session.createQuery(
-                    "SELECT r FROM Reservation r "
-                  + "JOIN FETCH r.vehicle v "
-                  + "WHERE r.customer.id = :customerId "
-                  + "ORDER BY r.createdAt DESC, r.id DESC",
-                    Reservation.class
-            )
-            .setParameter("customerId", customerId)
-            .setMaxResults(100)
-            .getResultList();
-        }
+        List<Reservation> history = reads.customerReservations(customerId);
 
         request.setAttribute("reservations", history);
         request.setAttribute("reservationDateFormatter", RESERVATION_DATE);

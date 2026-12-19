@@ -1,20 +1,24 @@
 package ma.uir.awd.metier.service.impl;
 
+import ma.uir.awd.dao.QueryKey;
+
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.function.Consumer;
-import ma.uir.awd.config.HibernateUtil;
+import ma.uir.awd.dao.IUnitOfWorkDao;
+import ma.uir.awd.dao.HibernateUnitOfWorkDao;
 import ma.uir.awd.entity.User;
 import ma.uir.awd.metier.service.IUserMetier;
-import org.hibernate.Session;
-import org.hibernate.LockMode;
-import org.hibernate.Transaction;
+import ma.uir.awd.dao.IDataSession;
+import ma.uir.awd.dao.IDataSession.Lock;
+import ma.uir.awd.dao.IDataSession.Transaction;
 
 public final class UserMetierImpl implements IUserMetier {
+    private static final IUnitOfWorkDao persistence = new HibernateUnitOfWorkDao();
     @Override
     public List<Account> list() {
-        try (Session session = HibernateUtil.getSessionFactory().openSession()) {
-            return session.createQuery("from User order by fullName, id", User.class).list()
+        try (IDataSession session = persistence.open()) {
+            return session.query(QueryKey.USER_ACCOUNTS, User.class).list()
                     .stream().map(u -> new Account(u.getId(), u.getFullName(), u.getEmail(),
                             u.getRole(), u.isActive())).toList();
         }
@@ -33,7 +37,7 @@ public final class UserMetierImpl implements IUserMetier {
             if (actorId.equals(id) && role != User.Role.ADMIN) {
                 throw new IllegalArgumentException("You cannot change your own administrator role.");
             }
-            Long existing = session.createQuery("select u.id from User u where u.email = :email", Long.class)
+            Long existing = session.query(QueryKey.USER_ID_FOR_EMAIL, Long.class)
                     .setParameter("email", normalized).uniqueResult();
             if (existing != null && !existing.equals(id)) {
                 throw new IllegalArgumentException("Email already registered.");
@@ -60,17 +64,17 @@ public final class UserMetierImpl implements IUserMetier {
         });
     }
 
-    private static User requireUser(Session session, Long id) {
-        User user = id == null ? null : session.get(User.class, id, LockMode.PESSIMISTIC_WRITE);
+    private static User requireUser(IDataSession session, Long id) {
+        User user = id == null ? null : session.get(User.class, id, Lock.PESSIMISTIC_WRITE);
         if (user == null) throw new IllegalArgumentException("Account not found.");
         return user;
     }
 
-    private static void change(Long actorId, Consumer<Session> action) {
-        try (Session session = HibernateUtil.getSessionFactory().openSession()) {
+    private static void change(Long actorId, Consumer<IDataSession> action) {
+        try (IDataSession session = persistence.open()) {
             Transaction tx = session.beginTransaction();
             try {
-                if (session.createNativeQuery("select id from schema_metadata where metadata_key = 'user_management_write_lock' for update")
+                if (session.nativeQuery(QueryKey.USER_MANAGEMENT_LOCK)
                         .list().isEmpty()) {
                     throw new IllegalStateException("Apply the user management migration.");
                 }
@@ -82,6 +86,7 @@ public final class UserMetierImpl implements IUserMetier {
                 tx.commit();
             } catch (RuntimeException error) {
                 if (tx.isActive()) tx.rollback();
+                if (persistence.isDuplicateKey(error)) throw new IllegalArgumentException("Email already registered.", error);
                 throw error;
             }
         }

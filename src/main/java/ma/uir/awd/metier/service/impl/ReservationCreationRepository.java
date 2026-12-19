@@ -1,22 +1,26 @@
 package ma.uir.awd.metier.service.impl;
 
+import ma.uir.awd.dao.QueryKey;
+
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.TreeSet;
 import ma.uir.awd.entity.Equipment;
 import ma.uir.awd.entity.ReservationEquipment;
 
-import ma.uir.awd.config.HibernateUtil;
+import ma.uir.awd.dao.IUnitOfWorkDao;
+import ma.uir.awd.dao.HibernateUnitOfWorkDao;
 import ma.uir.awd.entity.Rental;
 import ma.uir.awd.entity.Reservation;
 import ma.uir.awd.entity.User;
 import ma.uir.awd.entity.Vehicle;
 
-import org.hibernate.LockMode;
-import org.hibernate.Session;
-import org.hibernate.Transaction;
+import ma.uir.awd.dao.IDataSession.Lock;
+import ma.uir.awd.dao.IDataSession;
+import ma.uir.awd.dao.IDataSession.Transaction;
 
 public final class ReservationCreationRepository {
+    private static final IUnitOfWorkDao persistence = new HibernateUnitOfWorkDao();
 
     public Long create(
             Long customerId,
@@ -41,9 +45,7 @@ public final class ReservationCreationRepository {
                 plannedReturnDate
         );
 
-        try (Session session = HibernateUtil
-                .getSessionFactory()
-                .openSession()) {
+        try (IDataSession session = persistence.open()) {
 
             Transaction transaction = session.beginTransaction();
 
@@ -53,7 +55,7 @@ public final class ReservationCreationRepository {
                 Vehicle vehicle = session.get(
                         Vehicle.class,
                         vehicleId,
-                        LockMode.PESSIMISTIC_WRITE
+                        Lock.PESSIMISTIC_WRITE
                 );
 
                 if (vehicle == null || !vehicle.isActive()) {
@@ -85,14 +87,7 @@ public final class ReservationCreationRepository {
                 // must reuse its existing reservation instead of creating
                 // another record.
                 java.util.List<Long> existingReservations =
-                        session.createQuery(
-                                "select r.id from Reservation r "
-                              + "where r.customer.id = :customerId "
-                              + "and r.vehicle.id = :vehicleId "
-                              + "and r.pickupDate = :pickupDate "
-                              + "and r.plannedReturnDate = :returnDate "
-                              + "and r.status = :status "
-                              + "order by r.id desc",
+                        session.query(QueryKey.IDENTICAL_PENDING_RESERVATION,
                                 Long.class
                         )
                         .setParameter("customerId", customerId)
@@ -105,8 +100,7 @@ public final class ReservationCreationRepository {
 
                 if (!existingReservations.isEmpty()) {
                     Long existingId = existingReservations.get(0);
-                    var existingEquipment = session.createQuery(
-                            "select e.equipment.id from ReservationEquipment e where e.reservation.id = :id", Long.class)
+                    var existingEquipment = session.query(QueryKey.RESERVATION_EQUIPMENT_IDS, Long.class)
                             .setParameter("id", existingId).list();
                     if (!selected.equals(new TreeSet<>(existingEquipment))) {
                         throw new IllegalStateException("A pending reservation already exists with different equipment");
@@ -131,13 +125,7 @@ public final class ReservationCreationRepository {
                 }
 
                 boolean maintenanceConflict =
-                        session.createQuery(
-                                "select count(m.id) "
-                              + "from Maintenance m "
-                              + "where m.vehicle.id = :vehicleId "
-                              + "and m.status = :status "
-                              + "and m.startDate < :endDate "
-                              + "and m.endDate > :startDate",
+                        session.query(QueryKey.MAINTENANCE_OVERLAP_COUNT,
                                 Long.class
                         )
                         .setParameter("vehicleId", vehicleId)
@@ -155,10 +143,7 @@ public final class ReservationCreationRepository {
                     );
                 }
 
-                Long activeRentalCount = session.createQuery(
-                        "select count(r.id) from Rental r "
-                      + "where r.reservation.vehicle.id = :vehicleId "
-                      + "and r.status = :status",
+                Long activeRentalCount = session.query(QueryKey.ACTIVE_RENTAL_COUNT_FOR_VEHICLE,
                         Long.class
                 )
                 .setParameter("vehicleId", vehicleId)
@@ -182,7 +167,7 @@ public final class ReservationCreationRepository {
 
                 session.persist(reservation);
                 for (Long equipmentId : selected) {
-                    Equipment equipment = session.get(Equipment.class, equipmentId, LockMode.PESSIMISTIC_READ);
+                    Equipment equipment = session.get(Equipment.class, equipmentId, Lock.PESSIMISTIC_READ);
                     if (equipment == null || !equipment.isActive()) {
                         throw new IllegalArgumentException("Selected equipment is unavailable");
                     }

@@ -7,15 +7,16 @@ import java.util.List;
 import java.util.Locale;
 import javax.servlet.ServletException;
 import javax.servlet.annotation.WebServlet;
+import ma.uir.awd.metier.service.IApplicationReadMetier;
+import ma.uir.awd.metier.service.impl.ApplicationReadMetierImpl;
 import javax.servlet.http.*;
-import org.hibernate.Session;
-import ma.uir.awd.config.HibernateUtil;
 import ma.uir.awd.entity.Vehicle;
 import ma.uir.awd.metier.service.ReservationService;
 import ma.uir.awd.metier.service.impl.HibernateReservationService;
 
 @WebServlet("/vehicles")
 public final class VehicleCatalogueServlet extends HttpServlet {
+    private final IApplicationReadMetier reads = new ApplicationReadMetierImpl();
     private final ReservationService reservations = new HibernateReservationService();
 
     @Override
@@ -24,11 +25,8 @@ public final class VehicleCatalogueServlet extends HttpServlet {
         String category = filter(request, "category");
         String fuel = filter(request, "fuel");
         String gearbox = filter(request, "gearbox");
-        try (Session session = HibernateUtil.getSessionFactory().openSession()) {
-            List<Vehicle> all = session.createQuery("""
-                    select v from Vehicle v join fetch v.category c
-                    where v.active = true and c.active = true order by v.brand, v.model, v.id
-                    """, Vehicle.class).list();
+        try {
+            List<Vehicle> all = reads.catalogue();
             request.setAttribute("catalogueCategories", all.stream()
                     .map(v -> v.getCategory().getName()).distinct().toList());
             BigDecimal min = price(request, "minPrice");

@@ -1,21 +1,25 @@
 package ma.uir.awd.metier.service.impl;
 
+import ma.uir.awd.dao.QueryKey;
+
 import java.time.LocalDateTime;
 import java.util.List;
 
-import ma.uir.awd.config.HibernateUtil;
+import ma.uir.awd.dao.IUnitOfWorkDao;
+import ma.uir.awd.dao.HibernateUnitOfWorkDao;
 import ma.uir.awd.entity.Maintenance;
 import ma.uir.awd.entity.Rental;
 import ma.uir.awd.entity.Reservation;
 import ma.uir.awd.entity.Vehicle;
 import ma.uir.awd.metier.service.ReservationService;
 
-import org.hibernate.LockMode;
-import org.hibernate.Session;
-import org.hibernate.Transaction;
+import ma.uir.awd.dao.IDataSession.Lock;
+import ma.uir.awd.dao.IDataSession;
+import ma.uir.awd.dao.IDataSession.Transaction;
 
 public final class HibernateReservationService
         implements ReservationService {
+    private static final IUnitOfWorkDao persistence = new HibernateUnitOfWorkDao();
 
     private final ReservationCreationRepository creator =
             new ReservationCreationRepository();
@@ -53,7 +57,7 @@ public final class HibernateReservationService
     public void cancelReservation(Long reservationId) {
         changeStatus(
                 reservationId,
-                Reservation.Status.CANCELLED
+                Reservation.Status.CANCELLED, false
         );
     }
 
@@ -61,18 +65,23 @@ public final class HibernateReservationService
     public void expireReservation(Long reservationId) {
         changeStatus(
                 reservationId,
-                Reservation.Status.EXPIRED
+                Reservation.Status.EXPIRED, false
         );
+    }
+
+    @Override
+    public void expireElapsedReservation(Long reservationId) {
+        changeStatus(reservationId, Reservation.Status.EXPIRED, true);
     }
 
     private void changeStatus(
             Long reservationId,
-            Reservation.Status targetStatus
+            Reservation.Status targetStatus, boolean elapsedOnly
     ) {
         validateId(reservationId, "Reservation");
 
-        try (Session session =
-                HibernateUtil.getSessionFactory().openSession()) {
+        try (IDataSession session =
+                persistence.open()) {
 
             Transaction tx = session.beginTransaction();
 
@@ -95,12 +104,15 @@ public final class HibernateReservationService
                 session.get(
                         Vehicle.class,
                         vehicleId,
-                        LockMode.PESSIMISTIC_WRITE
+                        Lock.PESSIMISTIC_WRITE
                 );
 
                 // Refresh after acquiring the vehicle lock.
                 session.refresh(reservation);
 
+                if (elapsedOnly && reservation.getPlannedReturnDate().isAfter(LocalDateTime.now())) {
+                    throw new IllegalStateException("The reservation pickup window is still open");
+                }
                 Reservation.Status current =
                         reservation.getStatus();
 
@@ -116,10 +128,10 @@ public final class HibernateReservationService
                     reservation.setCancelledAt(LocalDateTime.now());
 
                 } else if (targetStatus == Reservation.Status.EXPIRED) {
-                    if (current != Reservation.Status.PENDING) {
-                        throw new IllegalStateException(
-                                "Only PENDING reservations can expire"
-                        );
+                    if (current != Reservation.Status.PENDING
+                            && !(current == Reservation.Status.CONFIRMED
+                                 && !reservation.getPlannedReturnDate().isAfter(LocalDateTime.now()))) {
+                        throw new IllegalStateException("Only pending or elapsed confirmed reservations can expire");
                     }
                 } else {
                     throw new IllegalArgumentException(
@@ -154,8 +166,8 @@ public final class HibernateReservationService
                 plannedReturnDate
         );
 
-        try (Session session =
-                HibernateUtil.getSessionFactory().openSession()) {
+        try (IDataSession session =
+                persistence.open()) {
 
             Transaction tx = session.beginTransaction();
 
@@ -181,13 +193,7 @@ public final class HibernateReservationService
                                 null
                         );
 
-                Long maintenanceCount = session.createQuery(
-                        "select count(m.id) "
-                      + "from Maintenance m "
-                      + "where m.vehicle.id = :vehicleId "
-                      + "and m.status = :status "
-                      + "and m.startDate < :endDate "
-                      + "and m.endDate > :startDate",
+                Long maintenanceCount = session.query(QueryKey.MAINTENANCE_OVERLAP_COUNT,
                         Long.class
                 )
                 .setParameter("vehicleId", vehicleId)
@@ -199,11 +205,7 @@ public final class HibernateReservationService
                 .setParameter("endDate", plannedReturnDate)
                 .getSingleResult();
 
-                Long activeRentalCount = session.createQuery(
-                        "select count(r.id) "
-                      + "from Rental r "
-                      + "where r.reservation.vehicle.id = :vehicleId "
-                      + "and r.status = :status",
+                Long activeRentalCount = session.query(QueryKey.ACTIVE_RENTAL_COUNT_FOR_VEHICLE,
                         Long.class
                 )
                 .setParameter("vehicleId", vehicleId)
@@ -231,13 +233,10 @@ public final class HibernateReservationService
     public List<Long> getCustomerReservationIds(Long customerId) {
         validateId(customerId, "Customer");
 
-        try (Session session =
-                HibernateUtil.getSessionFactory().openSession()) {
+        try (IDataSession session =
+                persistence.open()) {
 
-            return session.createQuery(
-                    "select r.id from Reservation r "
-                  + "where r.customer.id = :customerId "
-                  + "order by r.createdAt desc, r.id desc",
+            return session.query(QueryKey.RESERVATION_IDS_FOR_CUSTOMER,
                     Long.class
             )
             .setParameter("customerId", customerId)
@@ -249,13 +248,10 @@ public final class HibernateReservationService
     public List<Long> getVehicleReservationIds(Long vehicleId) {
         validateId(vehicleId, "Vehicle");
 
-        try (Session session =
-                HibernateUtil.getSessionFactory().openSession()) {
+        try (IDataSession session =
+                persistence.open()) {
 
-            return session.createQuery(
-                    "select r.id from Reservation r "
-                  + "where r.vehicle.id = :vehicleId "
-                  + "order by r.createdAt desc, r.id desc",
+            return session.query(QueryKey.RESERVATION_IDS_FOR_VEHICLE,
                     Long.class
             )
             .setParameter("vehicleId", vehicleId)

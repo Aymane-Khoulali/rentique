@@ -12,10 +12,14 @@ import java.util.stream.Collectors;
 
 import ma.uir.awd.config.HibernateUtil;
 import ma.uir.awd.dao.PublishedDemandForecastDao;
-import ma.uir.awd.dao.PublishedDemandForecastDao.StoredPrediction;
+import ma.uir.awd.dao.IPublishedDemandForecastDao;
+import ma.uir.awd.dao.IPublishedDemandForecastDao.StoredPrediction;
 import ma.uir.awd.dao.WeeklyRentalDemandDao;
+import ma.uir.awd.dao.IWeeklyRentalDemandDao;
 
 public final class SavedDemandForecastCheck {
+    private static final IPublishedDemandForecastDao publishedDemandForecastDao = new PublishedDemandForecastDao();
+    private static final IWeeklyRentalDemandDao weeklyRentalDemandDao = new WeeklyRentalDemandDao();
 
     private SavedDemandForecastCheck() {}
 
@@ -25,8 +29,8 @@ public final class SavedDemandForecastCheck {
         }
 
         try {
-            var source = WeeklyRentalDemandDao.source();
-            var byVersion = PublishedDemandForecastDao.loadSavedPredictions(source).stream()
+            var source = weeklyRentalDemandDao.source();
+            var byVersion = publishedDemandForecastDao.loadSavedPredictions(source).stream()
                     .collect(Collectors.groupingBy(StoredPrediction::modelVersion, LinkedHashMap::new,
                             Collectors.toList()));
             if (byVersion.isEmpty()) {
@@ -46,7 +50,7 @@ public final class SavedDemandForecastCheck {
     private static void verify(Path python, String version, List<StoredPrediction> stored)
             throws IOException, InterruptedException {
         String payload = stored.get(0).payload();
-        if (stored.size() != PublishedDemandForecastDao.HORIZON || payload == null || payload.isBlank()) {
+        if (stored.size() != IPublishedDemandForecastDao.HORIZON || payload == null || payload.isBlank()) {
             throw new IOException("Incomplete persisted model or forecast horizon for " + version);
         }
 

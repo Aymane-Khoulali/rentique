@@ -17,13 +17,15 @@ import java.util.Set;
 import java.util.logging.Logger;
 import java.util.stream.Collectors;
 
-import org.hibernate.HibernateException;
+import javax.persistence.PersistenceException;
 
 import ma.uir.awd.dao.PublishedDemandForecastDao;
-import ma.uir.awd.dao.PublishedDemandForecastDao.Published;
+import ma.uir.awd.dao.IPublishedDemandForecastDao;
+import ma.uir.awd.dao.IPublishedDemandForecastDao.Published;
 import ma.uir.awd.dao.WeeklyRentalDemandDao;
-import ma.uir.awd.dao.WeeklyRentalDemandDao.DemandHistory;
-import ma.uir.awd.dao.WeeklyRentalDemandDao.Source;
+import ma.uir.awd.dao.IWeeklyRentalDemandDao;
+import ma.uir.awd.dao.IWeeklyRentalDemandDao.DemandHistory;
+import ma.uir.awd.dao.IWeeklyRentalDemandDao.Source;
 import ma.uir.awd.metier.service.ForecastPricingService;
 import ma.uir.awd.metier.service.ForecastPricingService.Policy;
 import ma.uir.awd.metier.service.ForecastRetraining;
@@ -32,6 +34,8 @@ import ma.uir.awd.metier.service.ForecastEligibility;
 import ma.uir.awd.metier.service.ForecastEligibility.CategoryResult;
 
 public final class ForecastMetierImpl implements IForecastMetier {
+    private static final IPublishedDemandForecastDao publishedDemandForecastDao = new PublishedDemandForecastDao();
+    private static final IWeeklyRentalDemandDao weeklyRentalDemandDao = new WeeklyRentalDemandDao();
 
     private static final Logger LOG = Logger.getLogger(ForecastMetierImpl.class.getName());
     private static final String DEMO_SNAPSHOT = "/forecasting/synthetic-demo.csv";
@@ -63,14 +67,14 @@ public final class ForecastMetierImpl implements IForecastMetier {
         RetrainingStatus retrainingStatus = retraining == null ? null : retraining.status();
         boolean seeded = false;
         try {
-            Source source = WeeklyRentalDemandDao.source();
+            Source source = weeklyRentalDemandDao.source();
             seeded = source == Source.MYSQL_SEEDED_DEMO;
-            DemandHistory history = WeeklyRentalDemandDao.extract(LocalDate.now());
+            DemandHistory history = weeklyRentalDemandDao.extract(LocalDate.now());
             Set<Long> eligibleIds = ForecastEligibility.evaluate(history).stream()
                     .filter(CategoryResult::eligible)
                     .map(CategoryResult::categoryId)
                     .collect(Collectors.toSet());
-            var forecasts = PublishedDemandForecastDao.findCurrent(history.lastCompleteWeekStart(), eligibleIds, source);
+            var forecasts = publishedDemandForecastDao.findCurrent(history.lastCompleteWeekStart(), eligibleIds, source);
             HistoryStatus status = eligibleIds.isEmpty() ? HistoryStatus.INSUFFICIENT_DATA : HistoryStatus.ELIGIBLE;
             if (!forecasts.isEmpty()) {
                 status = HistoryStatus.READY;
@@ -83,7 +87,7 @@ public final class ForecastMetierImpl implements IForecastMetier {
                     pricingPolicy, pricingPolicy == null ? List.of() :
                             ForecastPricingService.recommend(history, forecasts, pricingPolicy),
                     demoForecasts, retrainingStatus);
-        } catch (HibernateException | IllegalStateException exception) {
+        } catch (PersistenceException | IllegalStateException exception) {
             LOG.warning("Unable to read forecast history (" + exception.getClass().getSimpleName() + ")");
             return new Dashboard(HistoryStatus.HISTORY_UNAVAILABLE, seeded, 0, null, 0,
                     ForecastEligibility.MIN_WEEKS, ForecastEligibility.MIN_RENTALS, List.of(), List.of(),
@@ -106,7 +110,7 @@ public final class ForecastMetierImpl implements IForecastMetier {
         }
     }
 
-    private static ModelSummary summary(PublishedDemandForecastDao.ModelSummary model) {
+    private static ModelSummary summary(IPublishedDemandForecastDao.ModelSummary model) {
         return new ModelSummary(model.categoryName(), model.version(), model.algorithm(),
                 model.trainingStart(), model.trainingEnd(), model.testStart(), model.testEnd(), model.trainedAt(),
                 model.mae(), model.rmse(), model.baselineMae(), model.baselineRmse());

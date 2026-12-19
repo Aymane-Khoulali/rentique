@@ -16,21 +16,7 @@ import org.hibernate.Session;
 
 import ma.uir.awd.config.HibernateUtil;
 
-public final class WeeklyRentalDemandDao {
-
-    public record WeeklyDemand(
-            Long categoryId,
-            String categoryName,
-            LocalDate weekStart,
-            long rentalStarts
-    ) {}
-
-    public record DemandHistory(
-            List<WeeklyDemand> observations,
-            long totalRentals,
-            LocalDate firstRentalDate,
-            LocalDate lastCompleteWeekStart
-    ) {}
+public final class WeeklyRentalDemandDao implements IWeeklyRentalDemandDao {
 
     private record CategoryWeek(
             Long categoryId,
@@ -43,14 +29,11 @@ public final class WeeklyRentalDemandDao {
             LocalDate firstWeek
     ) {}
 
-    private WeeklyRentalDemandDao() {
+    public WeeklyRentalDemandDao() {
     }
 
-    public enum Source {
-        MYSQL_ACTUAL_RENTALS, MYSQL_SEEDED_DEMO
-    }
-
-    public static Source source() {
+    @Override
+    public Source source() {
         try (Session session = HibernateUtil.getSessionFactory().openSession()) {
             Object marker = session.createNativeQuery("""
                     SELECT metadata_value FROM schema_metadata
@@ -68,7 +51,8 @@ public final class WeeklyRentalDemandDao {
         }
     }
 
-    public static DemandHistory extract(LocalDate asOfDate) {
+    @Override
+    public DemandHistory extract(LocalDate asOfDate) {
 
         if (asOfDate == null) {
             throw new IllegalArgumentException(

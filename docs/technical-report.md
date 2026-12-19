@@ -11,11 +11,29 @@ Rentique uses Java 17, Maven, Tomcat 9, Hibernate and MySQL. Servlets handle HTT
 
 The catalogue supports category, fuel, gearbox, price range and date range searches. Customers select optional equipment at booking; the reservation stores the agreed equipment price and quantity for subsequent invoicing. Administrators manage account identity, role and activation with password hashing and self-deactivation protection. Staff can manage vehicles and ordinary maintenance operations, and can review completed rentals assigned to them. Maintenance corrections require administrator authorization. The billing settings page persists VAT and late-fee rates. The revenue dashboard aggregates VAT-inclusive invoice totals by issue month and by the vehicle's current category.
 
+Staff can cancel pending or confirmed bookings and expire a request whose pickup window has ended. Maintenance transitions update vehicle status while holding the vehicle lock.
+
 During pickup the service records the actual time, odometer and fuel readings. During return it updates the rental, reservation and vehicle, then issues the invoice in the same transaction. The invoice stores amounts and rate snapshots. A billing failure rolls back the return. MySQL also enforces one invoice per rental.
 
-Forecasting follows the same controller-to-service path. The servlet calls `IForecastMetier`. Its implementation reads dashboard data through forecasting DAOs and delegates retraining to the business layer, which invokes the Python evaluator. The DAO boundary is partial across the application. Forecast DAOs are concrete classes, and several legacy services work directly with Hibernate. The class diagrams show the implemented structure.
+Controllers invoke Métier interfaces for both reads and writes. The Métier layer calls DAO contracts, including `IApplicationReadDao`, `IWeeklyRentalDemandDao`, `IPublishedDemandForecastDao`, `IRevenueDao`, and `IAgencySettingsDao`. Transactional business operations use `IUnitOfWorkDao` and `IDataSession` to control transactions, locks and persistence without Hibernate-specific code. HQL and SQL statements live in the DAO package.
+
+The forecasting servlet calls `IForecastMetier`. Its implementation reads dashboard data through forecasting DAO interfaces and delegates retraining to the business layer, which invokes the Python evaluator.
 
 ## UML class diagrams
+
+### Persistence boundary
+
+~~~mermaid
+classDiagram
+    direction TB
+    StaffRentalServlet ..> IApplicationReadMetier
+    IApplicationReadMetier <|.. ApplicationReadMetierImpl
+    ApplicationReadMetierImpl ..> IApplicationReadDao
+    IApplicationReadDao <|.. ApplicationReadDaoImpl
+    HibernateRentalService ..> IUnitOfWorkDao
+    IUnitOfWorkDao <|.. HibernateUnitOfWorkDao
+    IUnitOfWorkDao --> IDataSession
+~~~
 
 ### Rental and billing
 
@@ -49,10 +67,12 @@ classDiagram
     AdminForecastingServlet ..> IForecastMetier
     IForecastMetier <|.. ForecastMetierImpl
     ForecastMetierImpl ..> RealDemandForecastJob : delegates through retraining service
-    ForecastMetierImpl ..> WeeklyRentalDemandDao
-    ForecastMetierImpl ..> PublishedDemandForecastDao
-    RealDemandForecastJob ..> WeeklyRentalDemandDao
-    RealDemandForecastJob ..> PublishedDemandForecastDao
+    ForecastMetierImpl ..> IWeeklyRentalDemandDao
+    ForecastMetierImpl ..> IPublishedDemandForecastDao
+    RealDemandForecastJob ..> IWeeklyRentalDemandDao
+    RealDemandForecastJob ..> IPublishedDemandForecastDao
+    IPublishedDemandForecastDao <|.. PublishedDemandForecastDao
+    IWeeklyRentalDemandDao <|.. WeeklyRentalDemandDao
     PublishedDemandForecastDao ..> ForecastModel
     PublishedDemandForecastDao ..> DemandForecast
 ~~~
@@ -67,11 +87,13 @@ classDiagram
     UserMetierImpl ..> User
     AdminAgencySettingsServlet ..> IAgencySettingsMetier
     IAgencySettingsMetier <|.. AgencySettingsMetierImpl
-    AgencySettingsMetierImpl ..> AgencySettingsDao
+    AgencySettingsMetierImpl ..> IAgencySettingsDao
+    IAgencySettingsDao <|.. AgencySettingsDao
     AgencySettingsDao ..> AgencySettings
     AdminRevenueServlet ..> IRevenueMetier
     IRevenueMetier <|.. RevenueMetierImpl
-    RevenueMetierImpl ..> RevenueDao
+    RevenueMetierImpl ..> IRevenueDao
+    IRevenueDao <|.. RevenueDao
     RevenueDao ..> Invoice
 ~~~
 
@@ -134,6 +156,6 @@ To test the annual pattern, a report-only ablation reran the same four origins a
 
 ## Verification
 
-The application builds as a Java 17 WAR. All 34 database integration suites passed on MySQL 8.4, covering schema constraints, authentication, user management, fleet operations, booking and return concurrency, invoicing, rate snapshots and revenue aggregation. Tomcat Jasper compiled all 23 JSPs. The forecasting eligibility, retraining and pricing checks passed, and the stand-alone synthetic benchmark reproduced its evaluation results.
+The application builds as a Java 17 WAR. The 34 database integration suites cover schema constraints, authentication, user management, fleet operations, booking and return concurrency, invoicing, rate snapshots and revenue aggregation, maintenance state synchronization and expired booking handling. Tomcat Jasper compiled all 23 JSPs. The forecasting eligibility, retraining and pricing checks passed, and the stand-alone synthetic benchmark reproduced its evaluation results.
 
 The [local demonstration guide](local-demo.md) describes the isolated setup and workflows for each role. The seeded database provides repeatable forecasting and billing examples. The many-to-many reservation-equipment association is implemented through the `ReservationEquipment` entity, which preserves quantity and the agreed daily price.

@@ -13,13 +13,15 @@ import java.util.Set;
 import java.util.stream.Collectors;
 
 import ma.uir.awd.dao.WeeklyRentalDemandDao;
-import ma.uir.awd.dao.WeeklyRentalDemandDao.DemandHistory;
-import ma.uir.awd.dao.WeeklyRentalDemandDao.WeeklyDemand;
-import ma.uir.awd.dao.WeeklyRentalDemandDao.Source;
+import ma.uir.awd.dao.IWeeklyRentalDemandDao;
+import ma.uir.awd.dao.IWeeklyRentalDemandDao.DemandHistory;
+import ma.uir.awd.dao.IWeeklyRentalDemandDao.WeeklyDemand;
+import ma.uir.awd.dao.IWeeklyRentalDemandDao.Source;
 import ma.uir.awd.metier.service.ForecastEligibility;
 import ma.uir.awd.metier.service.ForecastEligibility.CategoryResult;
 
 public final class WeeklyDemandExport {
+    private static final IWeeklyRentalDemandDao weeklyRentalDemandDao = new WeeklyRentalDemandDao();
 
     private WeeklyDemandExport() {
     }
@@ -36,7 +38,7 @@ public final class WeeklyDemandExport {
                 ? LocalDate.now()
                 : LocalDate.parse(args[0]);
 
-        Source source = WeeklyRentalDemandDao.source();
+        Source source = weeklyRentalDemandDao.source();
         Path output = Path.of("target", source == Source.MYSQL_SEEDED_DEMO
                 ? "forecast-seeded-demo" : "forecast-real", "weekly_demand.csv");
         System.out.println("=== RENTIQUE DATABASE DEMAND AUDIT ===");
@@ -44,7 +46,7 @@ public final class WeeklyDemandExport {
         System.out.println("As-of date: " + asOf);
 
         DemandHistory history =
-                WeeklyRentalDemandDao.extract(asOf);
+                weeklyRentalDemandDao.extract(asOf);
 
         List<CategoryResult> evaluations =
                 ForecastEligibility.evaluate(history);

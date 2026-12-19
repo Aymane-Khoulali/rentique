@@ -1,15 +1,19 @@
 package ma.uir.awd.metier.service.impl;
 
+import ma.uir.awd.dao.QueryKey;
+
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.List;
 
-import ma.uir.awd.config.HibernateUtil;
+import ma.uir.awd.dao.IUnitOfWorkDao;
+import ma.uir.awd.dao.HibernateUnitOfWorkDao;
 import ma.uir.awd.metier.service.RentalService;
 
-import org.hibernate.Session;
+import ma.uir.awd.dao.IDataSession;
 
 public final class HibernateRentalService implements RentalService {
+    private static final IUnitOfWorkDao persistence = new HibernateUnitOfWorkDao();
 
     private final RentalStartRepository starter =
             new RentalStartRepository();
@@ -51,13 +55,10 @@ public final class HibernateRentalService implements RentalService {
 
     @Override
     public List<Long> getActiveRentalIds() {
-        try (Session session =
-                HibernateUtil.getSessionFactory().openSession()) {
+        try (IDataSession session =
+                persistence.open()) {
 
-            return session.createQuery(
-                    "select r.id from Rental r "
-                  + "where r.status = :status "
-                  + "order by r.actualPickupAt desc, r.id desc",
+            return session.query(QueryKey.RENTAL_IDS_BY_STATUS,
                     Long.class
             )
             .setParameter(
@@ -72,13 +73,10 @@ public final class HibernateRentalService implements RentalService {
     public List<Long> getVehicleRentalIds(Long vehicleId) {
         validateId(vehicleId, "Vehicle");
 
-        try (Session session =
-                HibernateUtil.getSessionFactory().openSession()) {
+        try (IDataSession session =
+                persistence.open()) {
 
-            return session.createQuery(
-                    "select r.id from Rental r "
-                  + "where r.reservation.vehicle.id = :vehicleId "
-                  + "order by r.actualPickupAt desc, r.id desc",
+            return session.query(QueryKey.RENTAL_IDS_FOR_VEHICLE,
                     Long.class
             )
             .setParameter("vehicleId", vehicleId)
@@ -90,13 +88,10 @@ public final class HibernateRentalService implements RentalService {
     public List<Long> getCustomerRentalIds(Long customerId) {
         validateId(customerId, "Customer");
 
-        try (Session session =
-                HibernateUtil.getSessionFactory().openSession()) {
+        try (IDataSession session =
+                persistence.open()) {
 
-            return session.createQuery(
-                    "select r.id from Rental r "
-                  + "where r.reservation.customer.id = :customerId "
-                  + "order by r.actualPickupAt desc, r.id desc",
+            return session.query(QueryKey.RENTAL_IDS_FOR_CUSTOMER,
                     Long.class
             )
             .setParameter("customerId", customerId)

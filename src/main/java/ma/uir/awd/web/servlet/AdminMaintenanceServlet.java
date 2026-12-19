@@ -8,14 +8,14 @@ import java.util.List;
 
 import javax.servlet.ServletException;
 import javax.servlet.annotation.WebServlet;
+import ma.uir.awd.metier.service.IApplicationReadMetier;
+import ma.uir.awd.metier.service.impl.ApplicationReadMetierImpl;
 import javax.servlet.http.HttpServlet;
 import javax.servlet.http.HttpServletRequest;
 import javax.servlet.http.HttpServletResponse;
 import javax.servlet.http.HttpSession;
 
-import org.hibernate.Session;
 
-import ma.uir.awd.config.HibernateUtil;
 import ma.uir.awd.entity.Maintenance;
 import ma.uir.awd.entity.MaintenanceCorrection;
 import ma.uir.awd.entity.User;
@@ -26,6 +26,7 @@ import ma.uir.awd.web.security.WebSessionSecurity;
 
 @WebServlet("/admin/maintenance")
 public final class AdminMaintenanceServlet extends HttpServlet {
+    private final IApplicationReadMetier reads = new ApplicationReadMetierImpl();
 
     private static final String NOTICE =
             "rentique.admin.maintenanceNotice";
@@ -60,38 +61,20 @@ public final class AdminMaintenanceServlet extends HttpServlet {
                           HttpServletResponse response)
             throws ServletException, IOException {
 
-        try (Session session =
-                     HibernateUtil.getSessionFactory().openSession()) {
 
-            List<Maintenance> maintenanceRecords =
-                    session.createQuery(
-                            "select m from Maintenance m "
-                            + "join fetch m.vehicle "
-                            + "order by m.startDate desc, m.id desc",
-                            Maintenance.class)
-                    .setMaxResults(200)
-                    .list();
+        List<Maintenance> maintenanceRecords = reads.maintenanceRecords();
 
-            List<MaintenanceCorrection> corrections =
-                    session.createQuery(
-                            "select c from MaintenanceCorrection c "
-                            + "join fetch c.maintenance "
-                            + "join fetch c.approvedByUser "
-                            + "order by c.correctedAt desc, c.id desc",
-                            MaintenanceCorrection.class)
-                    .setMaxResults(100)
-                    .list();
+        List<MaintenanceCorrection> corrections = reads.maintenanceCorrections();
 
-            request.setAttribute(
-                    "maintenanceRecords", maintenanceRecords);
-            request.setAttribute("corrections", corrections);
-            request.setAttribute("planned", maintenanceRecords.stream()
-                    .filter(record -> record.getStatus() == Maintenance.Status.PLANNED).count());
-            request.setAttribute("completed", maintenanceRecords.stream()
-                    .filter(record -> record.getStatus() == Maintenance.Status.COMPLETED).count());
-            request.setAttribute("cancelled", maintenanceRecords.stream()
-                    .filter(record -> record.getStatus() == Maintenance.Status.CANCELLED).count());
-        }
+        request.setAttribute(
+                "maintenanceRecords", maintenanceRecords);
+        request.setAttribute("corrections", corrections);
+        request.setAttribute("planned", maintenanceRecords.stream()
+                .filter(record -> record.getStatus() == Maintenance.Status.PLANNED).count());
+        request.setAttribute("completed", maintenanceRecords.stream()
+                .filter(record -> record.getStatus() == Maintenance.Status.COMPLETED).count());
+        request.setAttribute("cancelled", maintenanceRecords.stream()
+                .filter(record -> record.getStatus() == Maintenance.Status.CANCELLED).count());
 
         request.getRequestDispatcher(
                 "/WEB-INF/views/admin/maintenance/list.jsp"
@@ -102,21 +85,14 @@ public final class AdminMaintenanceServlet extends HttpServlet {
                           HttpServletResponse response)
             throws ServletException, IOException {
 
-        try (Session session =
-                     HibernateUtil.getSessionFactory().openSession()) {
+        try {
 
             String rawId = request.getParameter("id");
 
             if (rawId != null && !rawId.isBlank()) {
                 Long id = parseId(rawId);
 
-                Maintenance record = session.createQuery(
-                        "select m from Maintenance m "
-                        + "join fetch m.vehicle "
-                        + "where m.id = :id",
-                        Maintenance.class)
-                        .setParameter("id", id)
-                        .uniqueResult();
+                Maintenance record = reads.maintenanceRecord(id);
 
                 if (record == null) {
                     response.sendError(
@@ -135,12 +111,7 @@ public final class AdminMaintenanceServlet extends HttpServlet {
                 request.setAttribute("maintenance", record);
             }
 
-            List<Vehicle> vehicles = session.createQuery(
-                    "select v from Vehicle v "
-                    + "join fetch v.category "
-                    + "order by v.brand, v.model, v.id",
-                    Vehicle.class)
-                    .list();
+            List<Vehicle> vehicles = reads.maintenanceVehicles();
 
             request.setAttribute("vehicles", vehicles.stream().filter(Vehicle::isActive).toList());
 

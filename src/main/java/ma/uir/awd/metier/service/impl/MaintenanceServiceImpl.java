@@ -1,5 +1,7 @@
 package ma.uir.awd.metier.service.impl;
 
+import ma.uir.awd.dao.QueryKey;
+
 import java.math.BigDecimal;
 import java.nio.charset.StandardCharsets;
 import java.time.LocalDateTime;
@@ -9,9 +11,10 @@ import java.time.temporal.ChronoUnit;
 import java.util.List;
 import java.util.Objects;
 
-import org.hibernate.LockMode;
-import org.hibernate.Session;
-import ma.uir.awd.config.HibernateUtil;
+import ma.uir.awd.dao.IDataSession.Lock;
+import ma.uir.awd.dao.IDataSession;
+import ma.uir.awd.dao.IUnitOfWorkDao;
+import ma.uir.awd.dao.HibernateUnitOfWorkDao;
 
 import ma.uir.awd.entity.Maintenance;
 import ma.uir.awd.entity.MaintenanceCorrection;
@@ -23,6 +26,7 @@ import ma.uir.awd.metier.service.MaintenanceService;
 import ma.uir.awd.metier.validation.MaintenanceValidator;
 
 public final class MaintenanceServiceImpl implements MaintenanceService {
+    private static final IUnitOfWorkDao persistence = new HibernateUnitOfWorkDao();
     private record Details(LocalDateTime start, LocalDateTime end, String type,
                            BigDecimal cost, int mileage, String notes) {
         Details {
@@ -53,10 +57,12 @@ public final class MaintenanceServiceImpl implements MaintenanceService {
                                     String type, BigDecimal cost, int mileage, String notes) {
         Details details = new Details(start, end, type, cost, mileage, notes);
         return FleetTransactions.run(session -> {
-            Vehicle vehicle = VehicleServiceImpl.requireVehicle(session, vehicleId, LockMode.PESSIMISTIC_WRITE);
+            Vehicle vehicle = VehicleServiceImpl.requireVehicle(session, vehicleId, Lock.PESSIMISTIC_WRITE);
             rejectConflicts(session, vehicleId, details, null);
-            return (Long) session.save(new Maintenance(vehicle, details.start(), details.end(),
+            Long id = (Long) session.save(new Maintenance(vehicle, details.start(), details.end(),
                     details.type(), details.cost(), details.mileage(), details.notes()));
+            synchronizeVehicle(session, vehicle, LocalDateTime.now());
+            return id;
         });
     }
 
@@ -66,11 +72,12 @@ public final class MaintenanceServiceImpl implements MaintenanceService {
         Details details = new Details(start, end, type, cost, mileage, notes);
         FleetTransactions.run(session -> {
             Long vehicleId = vehicleIdForMaintenance(id);
-            VehicleServiceImpl.requireVehicle(session, vehicleId, LockMode.PESSIMISTIC_WRITE);
+            Vehicle vehicle = VehicleServiceImpl.requireVehicle(session, vehicleId, Lock.PESSIMISTIC_WRITE);
             Maintenance maintenance = requireStatus(session, id, Maintenance.Status.PLANNED);
             verifyVehicle(maintenance, vehicleId);
             rejectConflicts(session, vehicleId, details, id);
             details.apply(maintenance);
+            synchronizeVehicle(session, vehicle, LocalDateTime.now());
             return null;
         });
     }
@@ -88,12 +95,23 @@ public final class MaintenanceServiceImpl implements MaintenanceService {
     private static void transition(Long id, Maintenance.Status status) {
         FleetTransactions.run(session -> {
             Long vehicleId = vehicleIdForMaintenance(id);
-            VehicleServiceImpl.requireVehicle(session, vehicleId, LockMode.PESSIMISTIC_WRITE);
+            Vehicle vehicle = VehicleServiceImpl.requireVehicle(session, vehicleId, Lock.PESSIMISTIC_WRITE);
             Maintenance maintenance = requireStatus(session, id, Maintenance.Status.PLANNED);
             verifyVehicle(maintenance, vehicleId);
             maintenance.setStatus(status);
+            synchronizeVehicle(session, vehicle, LocalDateTime.now());
             return null;
         });
+    }
+
+    private static void synchronizeVehicle(IDataSession session, Vehicle vehicle, LocalDateTime now) {
+        if (vehicle.getStatus() == Vehicle.Status.RENTED) return;
+        session.flush();
+        boolean inMaintenance = session.query(QueryKey.CURRENT_PLANNED_MAINTENANCE_COUNT, Long.class)
+                .setParameter("vehicleId", vehicle.getId())
+                .setParameter("status", Maintenance.Status.PLANNED)
+                .setParameter("now", now).uniqueResult() > 0;
+        vehicle.setStatus(inMaintenance ? Vehicle.Status.MAINTENANCE : Vehicle.Status.AVAILABLE);
     }
 
     @Override
@@ -106,10 +124,10 @@ public final class MaintenanceServiceImpl implements MaintenanceService {
         validateText(reason);
         FleetTransactions.run(session -> {
             Long vehicleId = vehicleIdForMaintenance(id);
-            VehicleServiceImpl.requireVehicle(session, vehicleId, LockMode.PESSIMISTIC_WRITE);
+            VehicleServiceImpl.requireVehicle(session, vehicleId, Lock.PESSIMISTIC_WRITE);
             Maintenance maintenance = requireStatus(session, id, Maintenance.Status.COMPLETED);
             verifyVehicle(maintenance, vehicleId);
-            User admin = session.get(User.class, approvingAdminId, LockMode.PESSIMISTIC_READ);
+            User admin = session.get(User.class, approvingAdminId, Lock.PESSIMISTIC_READ);
             if (admin == null || !admin.isActive() || admin.getRole() != User.Role.ADMIN) {
                 throw new IllegalArgumentException("Approval requires an active administrator");
             }
@@ -189,9 +207,8 @@ public final class MaintenanceServiceImpl implements MaintenanceService {
     @Override
     public List<Long> getVehicleMaintenanceHistory(Long vehicleId) {
         return FleetTransactions.run(session -> {
-            VehicleServiceImpl.requireVehicle(session, vehicleId, LockMode.NONE);
-            return session.createQuery(
-                    "select id from Maintenance where vehicle.id = :vehicle order by startDate desc, id desc",
+            VehicleServiceImpl.requireVehicle(session, vehicleId, Lock.NONE);
+            return session.query(QueryKey.MAINTENANCE_IDS_FOR_VEHICLE,
                     Long.class).setParameter("vehicle", vehicleId).list();
         });
     }
@@ -203,7 +220,7 @@ public final class MaintenanceServiceImpl implements MaintenanceService {
 
         // Lookup happens in a separate read-only session so the
         // mutation transaction can lock the vehicle first.
-        try (Session lookup = HibernateUtil.getSessionFactory().openSession()) {
+        try (IDataSession lookup = persistence.open()) {
             Maintenance record = lookup.get(Maintenance.class, id);
             if (record == null) {
                 throw new IllegalArgumentException("Unknown maintenance ID: " + id);
@@ -219,11 +236,11 @@ public final class MaintenanceServiceImpl implements MaintenanceService {
         }
     }
 
-    private static Maintenance requireStatus(Session session, Long id, Maintenance.Status status) {
+    private static Maintenance requireStatus(IDataSession session, Long id, Maintenance.Status status) {
         if (id == null || id <= 0) {
             throw new IllegalArgumentException("A valid maintenance ID is required");
         }
-        Maintenance maintenance = session.get(Maintenance.class, id, LockMode.PESSIMISTIC_WRITE);
+        Maintenance maintenance = session.get(Maintenance.class, id, Lock.PESSIMISTIC_WRITE);
         if (maintenance == null) {
             throw new IllegalArgumentException("Unknown maintenance ID: " + id);
         }
@@ -233,21 +250,16 @@ public final class MaintenanceServiceImpl implements MaintenanceService {
         return maintenance;
     }
 
-    private static void rejectConflicts(Session session, Long vehicleId, Details details, Long excludedId) {
+    private static void rejectConflicts(IDataSession session, Long vehicleId, Details details, Long excludedId) {
         boolean reserved = overlaps(session,
-                "select id from Reservation where vehicle.id = :vehicle and status = :status"
-                        + " and pickupDate < :end and plannedReturnDate > :start",
+                QueryKey.MAINTENANCE_CONFLICT_RESERVATION,
                 vehicleId, details, Reservation.Status.CONFIRMED, null);
         if (reserved) {
             throw conflict(vehicleId, details, "a confirmed reservation");
         }
         // An ACTIVE rental blocks maintenance even after
         // its planned return time: the vehicle is still out.
-        boolean rented = !session.createQuery(
-                "select r.id from Rental r "
-                        + "where r.reservation.vehicle.id = :vehicle "
-                        + "and r.status = :status "
-                        + "and r.actualPickupAt < :end",
+        boolean rented = !session.query(QueryKey.ACTIVE_RENTAL_BEFORE_MAINTENANCE_END,
                 Long.class)
                 .setParameter("vehicle", vehicleId)
                 .setParameter("status", Rental.Status.ACTIVE)
@@ -259,18 +271,16 @@ public final class MaintenanceServiceImpl implements MaintenanceService {
             throw conflict(vehicleId, details, "an active rental");
         }
         boolean planned = overlaps(session,
-                "select id from Maintenance where vehicle.id = :vehicle and status = :status"
-                        + " and startDate < :end and endDate > :start"
-                        + (excludedId == null ? "" : " and id <> :excluded"),
+                excludedId == null ? QueryKey.MAINTENANCE_CONFLICT_PLANNED : QueryKey.MAINTENANCE_CONFLICT_PLANNED_EXCLUDING,
                 vehicleId, details, Maintenance.Status.PLANNED, excludedId);
         if (planned) {
             throw conflict(vehicleId, details, "planned maintenance");
         }
     }
 
-    private static boolean overlaps(Session session, String hql, Long vehicleId,
+    private static boolean overlaps(IDataSession session, QueryKey key, Long vehicleId,
                                     Details details, Enum<?> status, Long excludedId) {
-        var query = session.createQuery(hql, Long.class)
+        var query = session.query(key, Long.class)
                 .setParameter("vehicle", vehicleId)
                 .setParameter("status", status)
                 .setParameter("start", details.start())

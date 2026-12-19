@@ -8,7 +8,7 @@ import ma.uir.awd.entity.User;
 import ma.uir.awd.metier.service.IUserMetier;
 import ma.uir.awd.metier.service.impl.UserMetierImpl;
 import ma.uir.awd.web.security.WebSessionSecurity;
-import org.hibernate.exception.ConstraintViolationException;
+import javax.persistence.PersistenceException;
 
 @WebServlet("/admin/users")
 public final class AdminUsersServlet extends HttpServlet {
@@ -58,9 +58,9 @@ public final class AdminUsersServlet extends HttpServlet {
             response.setStatus(400);
             request.setAttribute("error", "Unable to save account. Check the details, email and administrator role.");
             doGet(request, response);
-        } catch (ConstraintViolationException e) {
-            response.setStatus(409);
-            request.setAttribute("error", "Email already registered or account conflicts with existing records.");
+        } catch (PersistenceException e) {
+            response.setStatus(500);
+            request.setAttribute("error", "Account could not be saved. Please try again.");
             doGet(request, response);
         }
     }

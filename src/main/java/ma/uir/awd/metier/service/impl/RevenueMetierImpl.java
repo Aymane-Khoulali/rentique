@@ -6,14 +6,18 @@ import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.Map;
 
-import org.hibernate.Session;
+import ma.uir.awd.dao.IDataSession;
 
-import ma.uir.awd.config.HibernateUtil;
+import ma.uir.awd.dao.IUnitOfWorkDao;
+import ma.uir.awd.dao.HibernateUnitOfWorkDao;
 import ma.uir.awd.dao.RevenueDao;
-import ma.uir.awd.dao.RevenueDao.InvoiceGroup;
+import ma.uir.awd.dao.IRevenueDao;
+import ma.uir.awd.dao.IRevenueDao.InvoiceGroup;
 import ma.uir.awd.metier.service.IRevenueMetier;
 
 public final class RevenueMetierImpl implements IRevenueMetier {
+    private static final IUnitOfWorkDao persistence = new HibernateUnitOfWorkDao();
+    private static final IRevenueDao revenueDao = new RevenueDao();
 
     private record Category(Long id, String name) {
     }
@@ -24,8 +28,8 @@ public final class RevenueMetierImpl implements IRevenueMetier {
         Map<Category, Totals> byCategory = new LinkedHashMap<>();
         Totals total = new Totals(0, new BigDecimal("0.00"));
 
-        try (Session session = HibernateUtil.getSessionFactory().openSession()) {
-            for (InvoiceGroup group : RevenueDao.summarizeIssuedInvoices(session)) {
+        try (IDataSession session = persistence.open()) {
+            for (InvoiceGroup group : revenueDao.summarizeIssuedInvoices(session)) {
                 Totals amount = new Totals(group.invoiceCount(), group.billedTotal());
                 byMonth.merge(group.month(), amount, Totals::add);
                 byCategory.merge(new Category(group.categoryId(), group.categoryName()), amount, Totals::add);

@@ -1,13 +1,17 @@
 package ma.uir.awd.metier.service.impl;
 
+import ma.uir.awd.dao.QueryKey;
+
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.Duration;
 import java.time.LocalDateTime;
 import java.util.List;
 
-import ma.uir.awd.config.HibernateUtil;
+import ma.uir.awd.dao.IUnitOfWorkDao;
+import ma.uir.awd.dao.HibernateUnitOfWorkDao;
 import ma.uir.awd.dao.AgencySettingsDao;
+import ma.uir.awd.dao.IAgencySettingsDao;
 import ma.uir.awd.entity.AgencySettings;
 import ma.uir.awd.entity.Invoice;
 import ma.uir.awd.entity.Rental;
@@ -15,12 +19,14 @@ import ma.uir.awd.entity.Reservation;
 import ma.uir.awd.entity.ReservationEquipment;
 import ma.uir.awd.metier.service.InvoiceService;
 
-import org.hibernate.LockMode;
-import org.hibernate.Session;
-import org.hibernate.Transaction;
+import ma.uir.awd.dao.IDataSession.Lock;
+import ma.uir.awd.dao.IDataSession;
+import ma.uir.awd.dao.IDataSession.Transaction;
 
 public final class HibernateInvoiceService
         implements InvoiceService {
+    private static final IUnitOfWorkDao persistence = new HibernateUnitOfWorkDao();
+    private static final IAgencySettingsDao agencySettingsDao = new AgencySettingsDao();
 
     private static final BigDecimal ZERO =
             new BigDecimal("0.00");
@@ -32,8 +38,8 @@ public final class HibernateInvoiceService
     public Long generateInvoice(Long rentalId) {
         validateId(rentalId, "Rental");
 
-        try (Session session =
-                HibernateUtil.getSessionFactory().openSession()) {
+        try (IDataSession session =
+                persistence.open()) {
 
             Transaction tx = session.beginTransaction();
 
@@ -42,7 +48,7 @@ public final class HibernateInvoiceService
                 Rental rental = session.get(
                         Rental.class,
                         rentalId,
-                        LockMode.PESSIMISTIC_WRITE
+                        Lock.PESSIMISTIC_WRITE
                 );
 
                 if (rental == null) {
@@ -67,7 +73,7 @@ public final class HibernateInvoiceService
     }
 
     // Both callers hold the rental write lock and own the surrounding transaction.
-    static Long issueForLockedRental(Session session, Rental rental) {
+    static Long issueForLockedRental(IDataSession session, Rental rental) {
         if (rental.getStatus() != Rental.Status.RETURNED
                 || rental.getActualReturnAt() == null) {
             throw new IllegalStateException(
@@ -85,9 +91,7 @@ public final class HibernateInvoiceService
             );
         }
 
-        Long existing = session.createQuery(
-                "select i.id from Invoice i "
-              + "where i.rental.id = :rentalId",
+        Long existing = session.query(QueryKey.INVOICE_ID_FOR_RENTAL,
                 Long.class
         )
         .setParameter("rentalId", rental.getId())
@@ -99,7 +103,7 @@ public final class HibernateInvoiceService
             );
         }
 
-        AgencySettings settings = AgencySettingsDao.findCurrent(session);
+        AgencySettings settings = agencySettingsDao.findCurrent(session);
         if (settings == null) {
             throw new IllegalStateException("Exactly one agency settings record is required");
         }
@@ -130,9 +134,7 @@ public final class HibernateInvoiceService
         );
 
         List<ReservationEquipment> equipmentItems =
-                session.createQuery(
-                        "from ReservationEquipment re "
-                      + "where re.reservation.id = :reservationId",
+                session.query(QueryKey.RESERVATION_EQUIPMENT,
                         ReservationEquipment.class
                 )
                 .setParameter(
@@ -229,12 +231,10 @@ public final class HibernateInvoiceService
     public Long getInvoiceIdForRental(Long rentalId) {
         validateId(rentalId, "Rental");
 
-        try (Session session =
-                HibernateUtil.getSessionFactory().openSession()) {
+        try (IDataSession session =
+                persistence.open()) {
 
-            return session.createQuery(
-                    "select i.id from Invoice i "
-                  + "where i.rental.id = :rentalId",
+            return session.query(QueryKey.INVOICE_ID_FOR_RENTAL,
                     Long.class
             )
             .setParameter("rentalId", rentalId)
@@ -246,13 +246,10 @@ public final class HibernateInvoiceService
     public List<Long> getCustomerInvoiceIds(Long customerId) {
         validateId(customerId, "Customer");
 
-        try (Session session =
-                HibernateUtil.getSessionFactory().openSession()) {
+        try (IDataSession session =
+                persistence.open()) {
 
-            return session.createQuery(
-                    "select i.id from Invoice i "
-                  + "where i.rental.reservation.customer.id = :customerId "
-                  + "order by i.issuedAt desc, i.id desc",
+            return session.query(QueryKey.INVOICE_IDS_FOR_CUSTOMER,
                     Long.class
             )
             .setParameter("customerId", customerId)
@@ -264,15 +261,8 @@ public final class HibernateInvoiceService
     public List<Invoice> getCustomerInvoices(Long customerId) {
         validateId(customerId, "Customer");
 
-        try (Session session = HibernateUtil.getSessionFactory().openSession()) {
-            return session.createQuery("""
-                    select i from Invoice i
-                    join fetch i.rental rental
-                    join fetch rental.reservation reservation
-                    join fetch reservation.vehicle
-                    where reservation.customer.id = :customerId
-                    order by i.issuedAt desc, i.id desc
-                    """, Invoice.class)
+        try (IDataSession session = persistence.open()) {
+            return session.query(QueryKey.INVOICES_FOR_CUSTOMER, Invoice.class)
                     .setParameter("customerId", customerId)
                     .getResultList();
         }

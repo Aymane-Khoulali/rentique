@@ -10,7 +10,7 @@ import java.util.Set;
 
 import ma.uir.awd.config.DatabaseConfig;
 import ma.uir.awd.config.HibernateUtil;
-import ma.uir.awd.dao.WeeklyRentalDemandDao.WeeklyDemand;
+import ma.uir.awd.dao.IWeeklyRentalDemandDao.WeeklyDemand;
 import ma.uir.awd.metier.service.ForecastPricingService;
 import ma.uir.awd.metier.service.IForecastMetier;
 import ma.uir.awd.metier.service.IForecastMetier.HistoryStatus;
@@ -30,7 +30,7 @@ public final class WeeklyRentalDemandDaoIntegrationTest {
                 verifyPublishedForecasts();
                 return;
             }
-            var history = WeeklyRentalDemandDao.extract(LocalDate.parse("2026-01-19"));
+            var history = new WeeklyRentalDemandDao().extract(LocalDate.parse("2026-01-19"));
             var expected = List.of(
                     demand(11, "Fixture Compact", "2025-12-22", 2),
                     demand(11, "Fixture Compact", "2025-12-29", 0),
@@ -48,7 +48,7 @@ public final class WeeklyRentalDemandDaoIntegrationTest {
             require(LocalDate.parse("2026-01-12").equals(history.lastCompleteWeekStart()),
                     "Last complete week starts January 12");
 
-            var afterAnotherWeek = WeeklyRentalDemandDao.extract(LocalDate.parse("2026-01-26"));
+            var afterAnotherWeek = new WeeklyRentalDemandDao().extract(LocalDate.parse("2026-01-26"));
             require(afterAnotherWeek.totalRentals() == 6
                             && afterAnotherWeek.observations().contains(
                                     demand(11, "Fixture Compact", "2026-01-19", 1)),
@@ -62,7 +62,7 @@ public final class WeeklyRentalDemandDaoIntegrationTest {
     private static void verifyPublishedForecasts() throws IOException {
         LocalDate lastWeek = LocalDate.now().with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY))
                 .minusWeeks(1);
-        var forecasts = PublishedDemandForecastDao.findCurrent(lastWeek, Set.of(44L), WeeklyRentalDemandDao.Source.MYSQL_ACTUAL_RENTALS);
+        var forecasts = new PublishedDemandForecastDao().findCurrent(lastWeek, Set.of(44L), IWeeklyRentalDemandDao.Source.MYSQL_ACTUAL_RENTALS);
         require(forecasts.size() == 4, "Current forecast query returns one four-week horizon");
         var model = forecasts.get(0).model();
         require(model.categoryName().equals("Fixture Forecast Category")
@@ -83,7 +83,7 @@ public final class WeeklyRentalDemandDaoIntegrationTest {
                     && forecast.weekStart().equals(lastWeek.plusWeeks(offset + 1)),
                     "Published forecasts reference the same model for four consecutive weeks");
         }
-        var suggestions = ForecastPricingService.recommend(WeeklyRentalDemandDao.extract(LocalDate.now()),
+        var suggestions = ForecastPricingService.recommend(new WeeklyRentalDemandDao().extract(LocalDate.now()),
                 forecasts, ForecastPricingService.DEFAULT_POLICY);
         require(suggestions.size() == 4, "Published category is eligible for four weekly suggestions");
         require(suggestions.stream().allMatch(suggestion ->
@@ -91,9 +91,9 @@ public final class WeeklyRentalDemandDaoIntegrationTest {
                         && suggestion.adjustmentPercent() == 0),
                 "Current forecast produces no price change against actual recent rentals");
 
-        require(PublishedDemandForecastDao.findCurrent(lastWeek, Set.of(11L), WeeklyRentalDemandDao.Source.MYSQL_ACTUAL_RENTALS).isEmpty(),
+        require(new PublishedDemandForecastDao().findCurrent(lastWeek, Set.of(11L), IWeeklyRentalDemandDao.Source.MYSQL_ACTUAL_RENTALS).isEmpty(),
                 "Published forecasts are limited to eligible category IDs");
-        require(PublishedDemandForecastDao.findCurrent(lastWeek.plusWeeks(1), Set.of(44L), WeeklyRentalDemandDao.Source.MYSQL_ACTUAL_RENTALS).isEmpty(),
+        require(new PublishedDemandForecastDao().findCurrent(lastWeek.plusWeeks(1), Set.of(44L), IWeeklyRentalDemandDao.Source.MYSQL_ACTUAL_RENTALS).isEmpty(),
                 "Published forecasts from older history do not appear in the current horizon");
 
         try (IForecastMetier metier = new ForecastMetierImpl()) {

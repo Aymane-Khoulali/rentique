@@ -2,18 +2,18 @@ package ma.uir.awd.dao;
 
 import java.util.List;
 
-import org.hibernate.Session;
+
 
 import ma.uir.awd.entity.AgencySettings;
 
-public final class AgencySettingsDao {
+public final class AgencySettingsDao implements IAgencySettingsDao {
 
-    private AgencySettingsDao() {
+    public AgencySettingsDao() {
     }
 
-    public static AgencySettings findCurrent(Session session) {
-        List<AgencySettings> rows = session.createQuery(
-                "from AgencySettings order by id", AgencySettings.class)
+    @Override
+    public AgencySettings findCurrent(IDataSession session) {
+        List<AgencySettings> rows = session.query(QueryKey.AGENCY_SETTINGS, AgencySettings.class)
                 .setMaxResults(2)
                 .getResultList();
         if (rows.size() > 1) {
@@ -22,12 +22,10 @@ public final class AgencySettingsDao {
         return rows.isEmpty() ? null : rows.get(0);
     }
 
-    public static void lockForUpdate(Session session) {
+    @Override
+    public void lockForUpdate(IDataSession session) {
         // The migration provides a stable row to lock even before settings exist.
-        List<?> rows = session.createNativeQuery("""
-                SELECT id FROM schema_metadata
-                WHERE metadata_key = 'agency_settings_write_lock' FOR UPDATE
-                """).getResultList();
+        List<?> rows = session.nativeQuery(QueryKey.AGENCY_SETTINGS_LOCK).getResultList();
         if (rows.isEmpty()) {
             throw new IllegalStateException("The billing settings migration must be applied");
         }
