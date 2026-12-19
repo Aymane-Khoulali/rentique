@@ -19,15 +19,20 @@ import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.TimeUnit;
 
-import ma.uir.awd.config.HibernateUtil;
+import ma.uir.awd.dao.IUnitOfWorkDao;
+import ma.uir.awd.dao.HibernateUnitOfWorkDao;
 import ma.uir.awd.dao.PublishedDemandForecastDao;
-import ma.uir.awd.dao.PublishedDemandForecastDao.Candidate;
+import ma.uir.awd.dao.IPublishedDemandForecastDao;
+import ma.uir.awd.dao.IPublishedDemandForecastDao.Candidate;
 import ma.uir.awd.dao.WeeklyRentalDemandDao;
-import ma.uir.awd.dao.WeeklyRentalDemandDao.DemandHistory;
-import ma.uir.awd.dao.WeeklyRentalDemandDao.WeeklyDemand;
-import ma.uir.awd.dao.WeeklyRentalDemandDao.Source;
+import ma.uir.awd.dao.IWeeklyRentalDemandDao;
+import ma.uir.awd.dao.IWeeklyRentalDemandDao.DemandHistory;
+import ma.uir.awd.dao.IWeeklyRentalDemandDao.WeeklyDemand;
+import ma.uir.awd.dao.IWeeklyRentalDemandDao.Source;
 
 public final class RealDemandForecastJob {
+    private static final IPublishedDemandForecastDao publishedDemandForecastDao = new PublishedDemandForecastDao();
+    private static final IWeeklyRentalDemandDao weeklyRentalDemandDao = new WeeklyRentalDemandDao();
 
     private static final int TEST_WEEKS = 16;
     private static final Set<String> ALGORITHMS = Set.of("RIDGE", "SEASONAL_NAIVE", "MOVING_AVERAGE");
@@ -41,7 +46,7 @@ public final class RealDemandForecastJob {
             throw new IllegalArgumentException("Usage: RealDemandForecastJob <python-executable>");
         }
         try {
-            System.out.println("Training source: " + WeeklyRentalDemandDao.source());
+            System.out.println("Training source: " + weeklyRentalDemandDao.source());
             Result result = run(Path.of(args[0]), Path.of("ml/evaluate_real_demand.py"));
             if (result.evaluated() == 0) {
                 System.out.println("STATUS: INSUFFICIENT_DATA");
@@ -50,13 +55,13 @@ public final class RealDemandForecastJob {
                         result.evaluated(), result.published());
             }
         } finally {
-            HibernateUtil.shutdown();
+            new HibernateUnitOfWorkDao().shutdown();
         }
     }
 
     public static Result run(Path python, Path evaluator) throws IOException, InterruptedException {
-        Source source = WeeklyRentalDemandDao.source();
-        DemandHistory history = WeeklyRentalDemandDao.extract(LocalDate.now());
+        Source source = weeklyRentalDemandDao.source();
+        DemandHistory history = weeklyRentalDemandDao.extract(LocalDate.now());
         var eligible = WeeklyDemandExport.eligibleSeries(history);
         if (eligible.isEmpty()) {
             return new Result(0, 0);
@@ -66,9 +71,9 @@ public final class RealDemandForecastJob {
         if (Thread.currentThread().isInterrupted()) {
             throw new InterruptedException("Forecast training was interrupted before publication");
         }
-        int published = PublishedDemandForecastDao.publish(candidates, LocalDateTime.now(Clock.systemUTC()), source,
-                () -> !Thread.currentThread().isInterrupted() && source == WeeklyRentalDemandDao.source() && eligible.equals(
-                        WeeklyDemandExport.eligibleSeries(WeeklyRentalDemandDao.extract(LocalDate.now()))));
+        int published = publishedDemandForecastDao.publish(candidates, LocalDateTime.now(Clock.systemUTC()), source,
+                () -> !Thread.currentThread().isInterrupted() && source == weeklyRentalDemandDao.source() && eligible.equals(
+                        WeeklyDemandExport.eligibleSeries(weeklyRentalDemandDao.extract(LocalDate.now()))));
         return new Result(candidates.size(), published);
     }
 
@@ -106,7 +111,7 @@ public final class RealDemandForecastJob {
             List<Candidate> candidates = new ArrayList<>();
             for (String line : Files.readAllLines(output, StandardCharsets.UTF_8)) {
                 String[] fields = line.split("\t", -1);
-                if (fields.length != 11 + PublishedDemandForecastDao.HORIZON) {
+                if (fields.length != 11 + IPublishedDemandForecastDao.HORIZON) {
                     throw new IOException("Unexpected forecast evaluator output");
                 }
                 long category = Long.parseLong(fields[0]);

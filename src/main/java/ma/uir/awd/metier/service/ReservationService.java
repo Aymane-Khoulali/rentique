@@ -21,6 +21,8 @@ public interface ReservationService {
 
     void expireReservation(Long reservationId);
 
+    void expireElapsedReservation(Long reservationId);
+
     boolean isVehicleAvailable(
             Long vehicleId,
             LocalDateTime pickupDate,

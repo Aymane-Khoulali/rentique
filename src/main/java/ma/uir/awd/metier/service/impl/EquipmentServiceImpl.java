@@ -1,10 +1,12 @@
 package ma.uir.awd.metier.service.impl;
 
+import ma.uir.awd.dao.QueryKey;
+
 import java.math.BigDecimal;
 import java.util.List;
 
-import org.hibernate.LockMode;
-import org.hibernate.Session;
+import ma.uir.awd.dao.IDataSession.Lock;
+import ma.uir.awd.dao.IDataSession;
 
 import ma.uir.awd.entity.Equipment;
 import ma.uir.awd.metier.service.EquipmentService;
@@ -24,7 +26,7 @@ public final class EquipmentServiceImpl implements EquipmentService {
         String normalized = EquipmentValidator.normalizeName(name);
         Equipment.Kind equipmentKind = validateDetails(dailyPrice, kind);
         FleetTransactions.run(session -> {
-            Equipment equipment = requireEquipment(session, equipmentId, LockMode.PESSIMISTIC_WRITE);
+            Equipment equipment = requireEquipment(session, equipmentId, Lock.PESSIMISTIC_WRITE);
             equipment.setName(normalized);
             equipment.setDailyPrice(dailyPrice);
             equipment.setKind(equipmentKind);
@@ -50,30 +52,28 @@ public final class EquipmentServiceImpl implements EquipmentService {
 
     private void setActive(Long equipmentId, boolean active) {
         FleetTransactions.run(session -> {
-            requireEquipment(session, equipmentId, LockMode.PESSIMISTIC_WRITE).setActive(active);
+            requireEquipment(session, equipmentId, Lock.PESSIMISTIC_WRITE).setActive(active);
             return null;
         });
     }
 
     @Override
     public List<Long> listEquipmentIds() {
-        return FleetTransactions.run(session -> session.createQuery(
-                "select id from Equipment order by id", Long.class).list());
+        return FleetTransactions.run(session -> session.query(QueryKey.EQUIPMENT_IDS, Long.class).list());
     }
 
     @Override
     public List<Long> listActiveEquipmentIds() {
-        return FleetTransactions.run(session -> session.createQuery(
-                "select id from Equipment where active = true order by id", Long.class).list());
+        return FleetTransactions.run(session -> session.query(QueryKey.ACTIVE_EQUIPMENT_IDS, Long.class).list());
     }
 
     @Override
     public boolean isEquipmentActive(Long equipmentId) {
         return FleetTransactions.run(session ->
-                requireEquipment(session, equipmentId, LockMode.NONE).isActive());
+                requireEquipment(session, equipmentId, Lock.NONE).isActive());
     }
 
-    private static Equipment requireEquipment(Session session, Long id, LockMode lock) {
+    private static Equipment requireEquipment(IDataSession session, Long id, Lock lock) {
         EquipmentValidator.validateEquipmentId(id);
         Equipment equipment = session.get(Equipment.class, id, lock);
         if (equipment == null) {

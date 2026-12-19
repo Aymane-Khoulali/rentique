@@ -1,10 +1,12 @@
 package ma.uir.awd.metier.service.impl;
 
+import ma.uir.awd.dao.QueryKey;
+
 import java.time.LocalDateTime;
 
 import ma.uir.awd.entity.Reservation;
 
-import org.hibernate.Session;
+import ma.uir.awd.dao.IDataSession;
 
 public final class ReservationAvailability {
 
@@ -29,7 +31,7 @@ public final class ReservationAvailability {
     }
 
     public static boolean hasConfirmedConflict(
-            Session session,
+            IDataSession session,
             Long vehicleId,
             LocalDateTime pickupDate,
             LocalDateTime plannedReturnDate,
@@ -43,20 +45,8 @@ public final class ReservationAvailability {
             );
         }
 
-        String hql =
-                "select count(r.id) "
-              + "from Reservation r "
-              + "where r.vehicle.id = :vehicleId "
-              + "and r.status in (:confirmed, :pickedUp) "
-              + "and r.pickupDate < :requestedEnd "
-              + "and r.plannedReturnDate > :requestedStart";
-
-        if (excludedReservationId != null) {
-            hql += " and r.id <> :excludedId";
-        }
-
-        org.hibernate.query.Query<Long> query =
-                session.createQuery(hql, Long.class)
+        IDataSession.Query<Long> query =
+                session.query(excludedReservationId == null ? QueryKey.CONFIRMED_RESERVATION_OVERLAP : QueryKey.CONFIRMED_RESERVATION_OVERLAP_EXCLUDING, Long.class)
                         .setParameter("vehicleId", vehicleId)
                         .setParameter(
                                 "confirmed",

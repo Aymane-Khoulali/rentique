@@ -9,9 +9,9 @@ import java.util.LongSummaryStatistics;
 import static java.util.stream.Collectors.groupingBy;
 import static java.util.stream.Collectors.summarizingLong;
 
-import ma.uir.awd.dao.PublishedDemandForecastDao.Published;
-import ma.uir.awd.dao.WeeklyRentalDemandDao.DemandHistory;
-import ma.uir.awd.dao.WeeklyRentalDemandDao.WeeklyDemand;
+import ma.uir.awd.dao.IPublishedDemandForecastDao.Published;
+import ma.uir.awd.dao.IWeeklyRentalDemandDao.DemandHistory;
+import ma.uir.awd.dao.IWeeklyRentalDemandDao.WeeklyDemand;
 
 public final class ForecastPricingService {
 

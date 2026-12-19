@@ -11,10 +11,11 @@ import javax.servlet.annotation.WebFilter;
 import javax.servlet.http.HttpServletRequest;
 import javax.servlet.http.HttpServletResponse;
 
-import ma.uir.awd.config.HibernateUtil;
+import ma.uir.awd.metier.service.IApplicationReadMetier;
+import ma.uir.awd.metier.service.impl.ApplicationReadMetierImpl;
 import ma.uir.awd.entity.User;
 
-import org.hibernate.Session;
+
 
 @WebFilter(
         urlPatterns = {
@@ -28,6 +29,7 @@ import org.hibernate.Session;
         }
 )
 public final class AuthorizationFilter implements Filter {
+    private final IApplicationReadMetier reads = new ApplicationReadMetierImpl();
 
     @Override
     public void doFilter(
@@ -74,14 +76,11 @@ public final class AuthorizationFilter implements Filter {
         chain.doFilter(request, response);
     }
 
-    private static User.Role activeRole(Long userId) {
+    private User.Role activeRole(Long userId) {
         if (userId == null) {
             return null;
         }
-        try (Session session = HibernateUtil.getSessionFactory().openSession()) {
-            User user = session.get(User.class, userId);
-            return user != null && user.isActive() ? user.getRole() : null;
-        }
+        return reads.activeRole(userId);
     }
 
     private static boolean allowed(String path, User.Role role) {

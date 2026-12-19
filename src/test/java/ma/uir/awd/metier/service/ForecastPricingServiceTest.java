@@ -4,10 +4,10 @@ import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.List;
 
-import ma.uir.awd.dao.PublishedDemandForecastDao.ModelSummary;
-import ma.uir.awd.dao.PublishedDemandForecastDao.Published;
-import ma.uir.awd.dao.WeeklyRentalDemandDao.DemandHistory;
-import ma.uir.awd.dao.WeeklyRentalDemandDao.WeeklyDemand;
+import ma.uir.awd.dao.IPublishedDemandForecastDao.ModelSummary;
+import ma.uir.awd.dao.IPublishedDemandForecastDao.Published;
+import ma.uir.awd.dao.IWeeklyRentalDemandDao.DemandHistory;
+import ma.uir.awd.dao.IWeeklyRentalDemandDao.WeeklyDemand;
 import ma.uir.awd.metier.service.ForecastPricingService.Policy;
 import ma.uir.awd.metier.service.ForecastPricingService.Signal;
 

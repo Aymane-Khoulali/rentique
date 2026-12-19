@@ -16,7 +16,7 @@
             <p class="eyebrow">RENTIQUE OPERATIONS</p>
 
             <h1 class="page-title">
-                Pending Reservations
+                Reservation Management
             </h1>
 
             <p class="text-muted">
@@ -37,7 +37,7 @@
 
                 <div class="card">
                     <div class="card-body">
-                        <h2>No pending reservations</h2>
+                        <h2>No open reservations</h2>
                         <p class="text-muted">
                             New customer requests will appear here.
                         </p>
@@ -49,7 +49,7 @@
 
                 <p class="text-muted">
                     Showing ${fn:length(reservations)}
-                    pending reservation requests.
+                    open reservations and requests.
                 </p>
 
                 <div class="vehicle-grid">
@@ -97,7 +97,7 @@
                             </p>
 
                             <p>
-                                Status: <strong>PENDING</strong>
+                                Status: <strong>${reservation.status}</strong>
                             </p>
 
                             <form method="post"
@@ -108,17 +108,21 @@
                                        value="<c:out value='${requestScope.navigationCsrfToken}'/>">
 
                                 <input type="hidden"
-                                       name="action"
-                                       value="confirm">
-
-                                <input type="hidden"
                                        name="reservationId"
                                        value="${reservation.id}">
 
-                                <button class="btn btn-primary"
-                                        type="submit">
-                                    Confirm reservation
-                                </button>
+                                <c:choose>
+                                    <c:when test="${not reservation.plannedReturnDate.isAfter(staffNow)}">
+                                        <p class="status-badge status-error">Pickup window ended</p>
+                                        <button class="btn btn-outline" type="submit" name="action" value="expire">Expire reservation</button>
+                                    </c:when>
+                                    <c:otherwise>
+                                        <c:if test="${reservation.status.name() eq 'PENDING'}">
+                                            <button class="btn btn-primary" type="submit" name="action" value="confirm">Confirm reservation</button>
+                                        </c:if>
+                                        <button class="btn btn-outline" type="submit" name="action" value="cancel">Cancel reservation</button>
+                                    </c:otherwise>
+                                </c:choose>
 
                             </form>
                         </div>

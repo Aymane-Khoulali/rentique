@@ -16,43 +16,26 @@ import org.hibernate.LockMode;
 import org.hibernate.Session;
 
 import ma.uir.awd.config.HibernateUtil;
-import ma.uir.awd.dao.WeeklyRentalDemandDao.Source;
+import ma.uir.awd.dao.IWeeklyRentalDemandDao.Source;
 import ma.uir.awd.entity.DemandForecast;
 import ma.uir.awd.entity.ForecastModel;
 import ma.uir.awd.entity.ForecastModel.Status;
 import ma.uir.awd.entity.VehicleCategory;
 
-public final class PublishedDemandForecastDao {
+public final class PublishedDemandForecastDao implements IPublishedDemandForecastDao {
 
-    public static final int HORIZON = 4;
     private static final String ACTUAL_PREFIX = "actual-demand-";
     private static final String DEMO_PREFIX = "seeded-demand-";
     private static final String MODEL_VERSION = "v2-";
 
-    public record Candidate(long categoryId, String historyDigest, String algorithm,
-                            LocalDate firstWeek, LocalDate trainEnd, LocalDate testStart,
-                            LocalDate lastWeek, BigDecimal mae, BigDecimal rmse,
-                            BigDecimal baselineMae, BigDecimal baselineRmse,
-                            List<BigDecimal> predictions, String payload) {}
-
-    public record ModelSummary(String categoryName, String version, String algorithm,
-                               LocalDate trainingStart, LocalDate trainingEnd,
-                               LocalDate testStart, LocalDate testEnd, LocalDateTime trainedAt,
-                               BigDecimal mae, BigDecimal rmse,
-                               BigDecimal baselineMae, BigDecimal baselineRmse) {}
-
-    public record Published(long categoryId, boolean categoryActive, LocalDate weekStart,
-                            BigDecimal rentals, ModelSummary model) {}
-
-    public record StoredPrediction(String modelVersion, String payload, LocalDate weekStart, BigDecimal rentals) {}
-
-    private PublishedDemandForecastDao() {}
+    public PublishedDemandForecastDao() {}
 
     private static String versionPrefix(Source source) {
         return source == Source.MYSQL_SEEDED_DEMO ? DEMO_PREFIX : ACTUAL_PREFIX;
     }
 
-    public static int publish(List<Candidate> candidates, LocalDateTime generatedAt,
+    @Override
+    public int publish(List<Candidate> candidates, LocalDateTime generatedAt,
                               Source source, BooleanSupplier historyIsCurrent) {
         try (Session session = HibernateUtil.getSessionFactory().openSession()) {
             var transaction = session.beginTransaction();
@@ -136,7 +119,8 @@ public final class PublishedDemandForecastDao {
         return true;
     }
 
-    public static List<Published> findCurrent(LocalDate lastCompleteWeek, Set<Long> eligibleIds, Source source) {
+    @Override
+    public List<Published> findCurrent(LocalDate lastCompleteWeek, Set<Long> eligibleIds, Source source) {
         if (eligibleIds.isEmpty()) {
             return List.of();
         }
@@ -169,7 +153,8 @@ public final class PublishedDemandForecastDao {
         }
     }
 
-    public static List<StoredPrediction> loadSavedPredictions(Source source) {
+    @Override
+    public List<StoredPrediction> loadSavedPredictions(Source source) {
         try (Session session = HibernateUtil.getSessionFactory().openSession()) {
             return session.createQuery("""
                     select model.modelVersion, model.modelPayload, forecast.forecastWeekStart, forecast.predictedRentals

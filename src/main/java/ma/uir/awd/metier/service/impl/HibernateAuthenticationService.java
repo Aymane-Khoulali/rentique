@@ -1,17 +1,21 @@
 package ma.uir.awd.metier.service.impl;
 
+import ma.uir.awd.dao.QueryKey;
+
 import java.time.LocalDateTime;
 import java.util.Locale;
 
-import ma.uir.awd.config.HibernateUtil;
+import ma.uir.awd.dao.IUnitOfWorkDao;
+import ma.uir.awd.dao.HibernateUnitOfWorkDao;
 import ma.uir.awd.entity.User;
 import ma.uir.awd.metier.service.AuthenticationService;
 
-import org.hibernate.Session;
-import org.hibernate.Transaction;
+import ma.uir.awd.dao.IDataSession;
+import ma.uir.awd.dao.IDataSession.Transaction;
 
 public final class HibernateAuthenticationService
         implements AuthenticationService {
+    private static final IUnitOfWorkDao persistence = new HibernateUnitOfWorkDao();
 
     @Override
     public Long registerCustomer(
@@ -38,15 +42,13 @@ public final class HibernateAuthenticationService
         // Hash before opening the database transaction.
         String passwordHash = PasswordHasher.hash(password);
 
-        try (Session session =
-                HibernateUtil.getSessionFactory().openSession()) {
+        try (IDataSession session =
+                persistence.open()) {
 
             Transaction tx = session.beginTransaction();
 
             try {
-                Long existing = session.createQuery(
-                        "select u.id from User u "
-                      + "where u.email = :email",
+                Long existing = session.query(QueryKey.USER_ID_FOR_EMAIL,
                         Long.class
                 )
                 .setParameter("email", normalizedEmail)
@@ -95,11 +97,10 @@ public final class HibernateAuthenticationService
             return null;
         }
 
-        try (Session session =
-                HibernateUtil.getSessionFactory().openSession()) {
+        try (IDataSession session =
+                persistence.open()) {
 
-            User user = session.createQuery(
-                    "from User u where u.email = :email",
+            User user = session.query(QueryKey.USER_FOR_EMAIL,
                     User.class
             )
             .setParameter("email", normalizedEmail)

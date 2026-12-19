@@ -111,7 +111,26 @@ public final class HibernateMaintenanceServiceIntegrationTest {
             }
         }
         verifyConcurrentScheduling();
+        verifyMaintenanceStatus();
         System.out.println("Maintenance service integration: passed");
+    }
+
+    private void verifyMaintenanceStatus() {
+        LocalDateTime now = LocalDateTime.now();
+        // The earlier fixture rental takes place in 2030, outside this window.
+        Long current = schedule(now.minusMinutes(5), now.plusMinutes(30));
+        try (Session session = HibernateUtil.getSessionFactory().openSession()) {
+            if (session.get(Vehicle.class, vehicle.getId()).getStatus() != Vehicle.Status.MAINTENANCE) {
+                throw new AssertionError("Current maintenance must mark vehicle unavailable");
+            }
+        }
+        service.completeMaintenance(current);
+        try (Session session = HibernateUtil.getSessionFactory().openSession()) {
+            if (session.get(Vehicle.class, vehicle.getId()).getStatus() != Vehicle.Status.AVAILABLE) {
+                throw new AssertionError("Completed maintenance must release vehicle");
+            }
+        }
+        System.out.println("PASS: Current maintenance and completion synchronize vehicle state");
     }
 
     private void verifyConcurrentScheduling() {

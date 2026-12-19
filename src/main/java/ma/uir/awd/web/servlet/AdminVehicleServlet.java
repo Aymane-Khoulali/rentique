@@ -6,14 +6,14 @@ import java.util.List;
 
 import javax.servlet.ServletException;
 import javax.servlet.annotation.WebServlet;
+import ma.uir.awd.metier.service.IApplicationReadMetier;
+import ma.uir.awd.metier.service.impl.ApplicationReadMetierImpl;
 import javax.servlet.http.HttpServlet;
 import javax.servlet.http.HttpServletRequest;
 import javax.servlet.http.HttpServletResponse;
 import javax.servlet.http.HttpSession;
 
-import org.hibernate.Session;
 
-import ma.uir.awd.config.HibernateUtil;
 import ma.uir.awd.entity.Vehicle;
 import ma.uir.awd.entity.VehicleCategory;
 import ma.uir.awd.metier.service.VehicleService;
@@ -22,6 +22,7 @@ import ma.uir.awd.web.security.WebSessionSecurity;
 
 @WebServlet("/admin/vehicles")
 public final class AdminVehicleServlet extends HttpServlet {
+    private final IApplicationReadMetier reads = new ApplicationReadMetierImpl();
 
     private static final String NOTICE = "rentique.admin.vehicleNotice";
     private static final String ERROR = "rentique.admin.vehicleError";
@@ -47,41 +48,32 @@ public final class AdminVehicleServlet extends HttpServlet {
                           HttpServletResponse response)
             throws ServletException, IOException {
 
-        try (Session session =
-                     HibernateUtil.getSessionFactory().openSession()) {
 
-            List<Vehicle> vehicles = session.createQuery(
-                    "select v from Vehicle v "
-                            + "join fetch v.category "
-                            + "order by v.id desc",
-                    Vehicle.class)
-                    .setMaxResults(500)
-                    .list();
+        List<Vehicle> vehicles = reads.fleet();
 
-            long activeCount = vehicles.stream()
-                    .filter(Vehicle::isActive)
-                    .count();
+        long activeCount = vehicles.stream()
+                .filter(Vehicle::isActive)
+                .count();
 
-            long availableCount = vehicles.stream()
-                    .filter(v -> v.isActive()
-                            && v.getStatus() == Vehicle.Status.AVAILABLE)
-                    .count();
+        long availableCount = vehicles.stream()
+                .filter(v -> v.isActive()
+                        && v.getStatus() == Vehicle.Status.AVAILABLE)
+                .count();
 
-            long rentedCount = vehicles.stream()
-                    .filter(v -> v.getStatus() == Vehicle.Status.RENTED)
-                    .count();
+        long rentedCount = vehicles.stream()
+                .filter(v -> v.getStatus() == Vehicle.Status.RENTED)
+                .count();
 
-            long maintenanceCount = vehicles.stream()
-                    .filter(v -> v.getStatus() == Vehicle.Status.MAINTENANCE)
-                    .count();
+        long maintenanceCount = vehicles.stream()
+                .filter(v -> v.getStatus() == Vehicle.Status.MAINTENANCE)
+                .count();
 
-            request.setAttribute("vehicles", vehicles);
-            request.setAttribute("vehicleCount", vehicles.size());
-            request.setAttribute("activeCount", activeCount);
-            request.setAttribute("availableCount", availableCount);
-            request.setAttribute("rentedCount", rentedCount);
-            request.setAttribute("maintenanceCount", maintenanceCount);
-        }
+        request.setAttribute("vehicles", vehicles);
+        request.setAttribute("vehicleCount", vehicles.size());
+        request.setAttribute("activeCount", activeCount);
+        request.setAttribute("availableCount", availableCount);
+        request.setAttribute("rentedCount", rentedCount);
+        request.setAttribute("maintenanceCount", maintenanceCount);
 
         request.getRequestDispatcher(
                 "/WEB-INF/views/admin/vehicles/list.jsp"
@@ -94,19 +86,12 @@ public final class AdminVehicleServlet extends HttpServlet {
 
         String idValue = request.getParameter("id");
 
-        try (Session session =
-                     HibernateUtil.getSessionFactory().openSession()) {
+        try {
 
             if (idValue != null && !idValue.isBlank()) {
                 Long vehicleId = parseId(idValue);
 
-                Vehicle vehicle = session.createQuery(
-                        "select v from Vehicle v "
-                                + "join fetch v.category "
-                                + "where v.id = :id",
-                        Vehicle.class)
-                        .setParameter("id", vehicleId)
-                        .uniqueResult();
+                Vehicle vehicle = reads.fleetVehicle(vehicleId);
 
                 if (vehicle == null) {
                     response.sendError(
@@ -119,12 +104,7 @@ public final class AdminVehicleServlet extends HttpServlet {
                 request.setAttribute("vehicle", vehicle);
             }
 
-            List<VehicleCategory> categories = session.createQuery(
-                    "from VehicleCategory "
-                            + "where active = true "
-                            + "order by name, id",
-                    VehicleCategory.class)
-                    .list();
+            List<VehicleCategory> categories = reads.activeCategories();
 
             request.setAttribute("categories", categories);
             Vehicle selectedVehicle = (Vehicle) request.getAttribute("vehicle");
@@ -241,8 +221,11 @@ public final class AdminVehicleServlet extends HttpServlet {
         String gearbox = request.getParameter("gearbox");
 
         int seats = Integer.parseInt(request.getParameter("seats"));
-        BigDecimal dailyRate =
-                new BigDecimal(request.getParameter("dailyRate"));
+        String rate = request.getParameter("dailyRate");
+        if (rate == null || rate.isBlank()) {
+            throw new IllegalArgumentException("Daily rate is required");
+        }
+        BigDecimal dailyRate = new BigDecimal(rate);
         int mileage = Integer.parseInt(request.getParameter("mileage"));
 
         String photoPath = request.getParameter("photoPath");
