@@ -112,12 +112,11 @@
                          data-gearbox="${gearbox}"
                          data-price="${vehicle.dailyRate.toPlainString()}">
 
-                    <div class="vehicle-image ${imageClass}"
-                         role="img"
-                         aria-label="Vehicle category illustration">
+                    <c:set var="photo" value="${vehiclePhotos[vehicle.id]}"/>
+                    <div class="vehicle-image ${empty photo.path() ? imageClass : 'vehicle-image-photo'}">
                         <c:choose>
-                            <c:when test="${fn:startsWith(vehicle.photoPath, '/assets/images/')}">
-                                <img class="catalogue-vehicle-photo" src="<c:out value="${pageContext.request.contextPath}${vehicle.photoPath}"/>" alt="<c:out value="${vehicle.brand} ${vehicle.model}"/>">
+                            <c:when test="${not empty photo.path()}">
+                                <img class="catalogue-vehicle-photo" loading="lazy" src="<c:out value="${pageContext.request.contextPath}${photo.path()}"/>" alt="<c:out value="${vehicle.brand} ${vehicle.model}"/>">
                             </c:when>
                             <c:otherwise><span><c:out value="${category}"/></span></c:otherwise>
                         </c:choose>

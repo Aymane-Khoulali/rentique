@@ -55,12 +55,10 @@
             <div class="details-layout">
                 <div class="details-main">
 
-                    <div class="vehicle-details-image"
-                         role="img"
-                         aria-label="Vehicle category illustration">
+                    <div class="vehicle-details-image ${empty vehiclePhoto.path() ? '' : 'vehicle-details-photo-panel'}">
                         <c:choose>
-                        <c:when test="${fn:startsWith(vehicle.photoPath, '/assets/images/')}">
-                            <img class="details-vehicle-photo" src="<c:out value="${pageContext.request.contextPath}${vehicle.photoPath}"/>" alt="<c:out value="${vehicleName}"/>">
+                        <c:when test="${not empty vehiclePhoto.path()}">
+                            <img class="details-vehicle-photo" src="<c:out value="${pageContext.request.contextPath}${vehiclePhoto.path()}"/>" alt="<c:out value="${vehicleName}"/>">
                         </c:when>
                         <c:otherwise><div>
                             <span class="details-image-label">
@@ -95,7 +93,7 @@
                         </p>
 
                         <p class="catalogue-demo-note">
-                            <c:if test="${not fn:startsWith(vehicle.photoPath, '/assets/images/')}">
+                            <c:if test="${vehiclePhoto.illustrative()}">
                                 Vehicle image is illustrative.
                             </c:if>
                             Availability is verified for the selected rental dates.
