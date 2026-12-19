@@ -4,6 +4,8 @@ import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.UUID;
 
+import ma.uir.awd.entity.Equipment;
+import ma.uir.awd.entity.ReservationEquipment;
 import ma.uir.awd.entity.Reservation;
 import ma.uir.awd.entity.User;
 import ma.uir.awd.entity.Vehicle;
@@ -36,6 +38,7 @@ public final class HibernateReservationCreationServiceTest {
         Long vehicleId = null;
         Long customerId = null;
         Long reservationId = null;
+        Long equipmentId = null;
 
         int passed = 0;
 
@@ -76,6 +79,9 @@ public final class HibernateReservationCreationServiceTest {
                     );
 
                     session.persist(customer);
+                    Equipment equipment = new Equipment("GPS " + suffix, new BigDecimal("25.00"), Equipment.Kind.PHYSICAL);
+                    session.persist(equipment);
+                    equipmentId = equipment.getId();
                     session.flush();
 
                     categoryId = category.getId();
@@ -114,7 +120,7 @@ public final class HibernateReservationCreationServiceTest {
                     customerId,
                     vehicleId,
                     pickup,
-                    plannedReturn
+                    plannedReturn, java.util.List.of(equipmentId)
             );
 
             require(reservationId != null,
@@ -125,7 +131,7 @@ public final class HibernateReservationCreationServiceTest {
 
             // Repeating the exact same booking must be idempotent.
             Long repeatedId = repository.create(
-                    customerId, vehicleId, pickup, plannedReturn);
+                    customerId, vehicleId, pickup, plannedReturn, java.util.List.of(equipmentId));
 
             require(reservationId.equals(repeatedId),
                     "Duplicate booking produced a different ID");
@@ -134,6 +140,14 @@ public final class HibernateReservationCreationServiceTest {
                     "PASS: Identical booking reuses existing reservation");
             passed++;
 
+            try (Session session = factory.openSession()) {
+                var items = session.createQuery("from ReservationEquipment e where e.reservation.id = :id", ReservationEquipment.class)
+                        .setParameter("id", reservationId).list();
+                require(items.size() == 1 && items.get(0).getEquipment().getId().equals(equipmentId)
+                                && items.get(0).getAgreedDailyPrice().compareTo(new BigDecimal("25.00")) == 0,
+                        "Equipment must be saved once at its agreed rate");
+            }
+            passed++;
             // Check the database, not only the returned identifier.
             try (Session session = factory.openSession()) {
                 Long matchingCount = session.createQuery(
@@ -248,8 +262,8 @@ public final class HibernateReservationCreationServiceTest {
                 passed++;
             }
 
-            require(passed == 11,
-                    "Expected 11 checks, got " + passed);
+            require(passed == 12,
+                    "Expected 12 checks, got " + passed);
 
         } finally {
             // Remove only records created by this test.
@@ -261,6 +275,8 @@ public final class HibernateReservationCreationServiceTest {
 
                         try {
                             if (reservationId != null) {
+                                session.createNativeQuery("DELETE FROM reservation_equipment WHERE reservation_id = :id")
+                                        .setParameter("id", reservationId).executeUpdate();
                                 session.createNativeQuery(
                                         "DELETE FROM reservations "
                                       + "WHERE id = :id"
@@ -269,6 +285,10 @@ public final class HibernateReservationCreationServiceTest {
                                 .executeUpdate();
                             }
 
+                            if (equipmentId != null) {
+                                session.createNativeQuery("DELETE FROM equipment WHERE id = :id")
+                                        .setParameter("id", equipmentId).executeUpdate();
+                            }
                             if (vehicleId != null) {
                                 session.createNativeQuery(
                                         "DELETE FROM vehicles "

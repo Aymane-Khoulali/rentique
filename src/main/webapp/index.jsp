@@ -72,9 +72,9 @@
                         intuitive interface.
                     </p>
 
-                    <span class="status-badge status-neutral">
-                        Fleet catalogue coming soon
-                    </span>
+                    <a class="btn btn-outline" href="${pageContext.request.contextPath}/vehicles">
+                        Browse the fleet
+                    </a>
 
                 </div>
 

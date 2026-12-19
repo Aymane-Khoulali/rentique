@@ -1,5 +1,7 @@
 # Rentique — Fleet Module Requirements
 
+> Design-stage reference. See the [technical report](../technical-report.md) for the implemented application.
+
 ## 1. Purpose and Scope
 
 This document defines the functional requirements and user stories for the fleet-related modules of Rentique: vehicle management, maintenance management, optional equipment management, and the customer-facing vehicle catalogue.

@@ -54,8 +54,9 @@ bash scripts/test-release-routes.sh http://127.0.0.1:18083/rentique
    ```
 
    Verify the result shows `ADMIN`, then sign in with that account.
-3. Under **Administration → Category Management**, create `Demo Compact`.
-4. Under **Administration → Vehicle Management → Add Vehicle**, register an available
+3. Verify **Administration → User Management** can create an agent account, edit it and deactivate/reactivate it. Verify **Billing Settings** can save VAT and the daily fee. Keep the original 20% / 100 MAD rates for the example below.
+4. Under **Administration → Category Management**, create `Demo Compact`.
+5. Under **Administration → Vehicle Management → Add Vehicle**, register an available
    vehicle in that category. Use any valid unique plate, 10,000 km for mileage, and
    a daily rate of MAD 300. Equipment is optional and should be left out for this
    invoice example.
@@ -72,6 +73,7 @@ operator.
 | Operator | At or just after scheduled pickup, open **Rental Operations → Ready for Pickup**. Record 10,000 km and 80% fuel. | The reservation becomes `PICKED_UP`, the vehicle becomes `RENTED`, and an active rental appears. |
 | Operator | Open the active rental, record the return with 10,020 km and 75% fuel, and choose **Complete Return**. | The rental is returned, the reservation becomes `COMPLETED`, and the vehicle returns to `AVAILABLE`. Rentique issues the invoice in the same transaction. |
 | Operator | Open **Invoices** and locate the invoice number from the return confirmation. | The invoice shows MAD 300 rental subtotal, MAD 60 VAT, and MAD 360 total if returned before deadline with no equipment. |
+| Operator | Open **Administration → Revenue Dashboard**. | The issued invoice is included once in the overall, month and category totals. |
 | Customer | Reopen **My Reservations**. | The same reservation appears as `COMPLETED`. |
 | Operator | Open **Administration → Demand Forecasting**. | The operational history is `INSUFFICIENT_DATA`. The four-week snapshot is labeled `SYNTHETIC_DEMO`. |
 

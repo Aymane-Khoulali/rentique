@@ -1,10 +1,23 @@
-# rentique
+# Rentique
 Intelligent Car Rental &amp; Fleet Management Platform powered by Java EE, Hibernate, MySQL, and Machine Learning.
 
 ## Local setup and walkthrough
 
 Follow the [local demo guide](docs/local-demo.md) to set up an isolated database and
 walk through reservation, pickup, return, invoicing, and forecasting.
+The [technical report](docs/technical-report.md) documents the architecture, database and ML evaluation.
+Administrators can also manage accounts, billing settings, and the revenue dashboard.
+Staff can manage the fleet and review completed rentals.
+
+
+## Verification
+
+The disposable MySQL integration suite covers 34 executable tests. Run it with
+`bash scripts/test-weekly-demand-dao.sh --regression` on the documented development environment.
+
+The design notes and screenshots under `docs/fleet/` and `docs/evidence/`
+document earlier implementation milestones. The technical report and local demo
+guide describe the current application.
 
 ## Forecast-assisted pricing
 

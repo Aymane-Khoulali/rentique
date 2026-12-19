@@ -1,5 +1,7 @@
 # Rentique — Architecture Decisions
 
+> Design-stage reference. See the [technical report](technical-report.md) for the implemented application.
+
 ## ADR-001: Reservation Lifecycle
 
 Proposed reservation states:

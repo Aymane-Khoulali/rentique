@@ -29,13 +29,13 @@
             <div class="card-body">
                 <h2>Refine your search</h2>
 
-                <form id="vehicle-filter-form">
+                <form id="vehicle-filter-form" method="get" action="${pageContext.request.contextPath}/vehicles">
                     <div class="form-group">
                         <label class="form-label" for="category">Category</label>
                         <select class="form-control" id="category" name="category">
                             <option value="">All categories</option>
 <c:forEach items="${catalogueCategories}" var="category">
-                            <option value="<c:out value='${fn:toLowerCase(category)}'/>"><c:out value="${category}"/></option>
+                            <option value="<c:out value='${fn:toLowerCase(category)}'/>" ${param.category eq fn:toLowerCase(category) ? 'selected' : ''}><c:out value="${category}"/></option>
 </c:forEach>
                         </select>
                     </div>
@@ -44,10 +44,10 @@
                         <label class="form-label" for="fuel">Fuel type</label>
                         <select class="form-control" id="fuel" name="fuel">
                             <option value="">All fuel types</option>
-                            <option value="petrol">Petrol</option>
-                            <option value="diesel">Diesel</option>
-                            <option value="hybrid">Hybrid</option>
-                            <option value="electric">Electric</option>
+                            <option value="petrol" ${param.fuel eq 'petrol' ? 'selected' : ''}>Petrol</option>
+                            <option value="diesel" ${param.fuel eq 'diesel' ? 'selected' : ''}>Diesel</option>
+                            <option value="hybrid" ${param.fuel eq 'hybrid' ? 'selected' : ''}>Hybrid</option>
+                            <option value="electric" ${param.fuel eq 'electric' ? 'selected' : ''}>Electric</option>
                         </select>
                     </div>
 
@@ -55,8 +55,8 @@
                         <label class="form-label" for="gearbox">Gearbox</label>
                         <select class="form-control" id="gearbox" name="gearbox">
                             <option value="">All gearboxes</option>
-                            <option value="manual">Manual</option>
-                            <option value="automatic">Automatic</option>
+                            <option value="manual" ${param.gearbox eq 'manual' ? 'selected' : ''}>Manual</option>
+                            <option value="automatic" ${param.gearbox eq 'automatic' ? 'selected' : ''}>Automatic</option>
                         </select>
                     </div>
 
@@ -64,15 +64,25 @@
                         <label class="form-label" for="max-price">Maximum daily price (MAD)</label>
                         <input class="form-control" type="number"
                                id="max-price" name="maxPrice"
-                               min="0" step="50" placeholder="Any price">
+                               min="0" step="0.01" placeholder="Any price" value="<c:out value='${param.maxPrice}'/>">
                     </div>
 
+                    <div class="form-group">
+                        <label for="min-price">Minimum daily price (MAD)</label>
+                        <input id="min-price" name="minPrice" type="number" min="0" step="0.01" value="<c:out value="${param.minPrice}"/>">
+                    </div>
+                    <div class="form-group">
+                        <label for="search-pickup">Pickup date and time</label>
+                        <input id="search-pickup" name="pickupDate" type="datetime-local" value="<c:out value="${param.pickupDate}"/>">
+                    </div>
+                    <div class="form-group">
+                        <label for="search-return">Return date and time</label>
+                        <input id="search-return" name="returnDate" type="datetime-local" value="<c:out value="${param.returnDate}"/>">
+                    </div>
                     <button class="btn btn-primary" type="submit">
                         Apply filters
                     </button>
-                    <button class="btn btn-outline" type="reset">
-                        Clear filters
-                    </button>
+                    <a class="btn btn-outline" href="${pageContext.request.contextPath}/vehicles">Clear filters</a>
                 </form>
             </div>
         </aside>
@@ -105,7 +115,12 @@
                     <div class="vehicle-image ${imageClass}"
                          role="img"
                          aria-label="Vehicle category illustration">
-                        <span><c:out value="${category}"/></span>
+                        <c:choose>
+                            <c:when test="${fn:startsWith(vehicle.photoPath, '/assets/images/')}">
+                                <img class="catalogue-vehicle-photo" src="<c:out value="${pageContext.request.contextPath}${vehicle.photoPath}"/>" alt="<c:out value="${vehicle.brand} ${vehicle.model}"/>">
+                            </c:when>
+                            <c:otherwise><span><c:out value="${category}"/></span></c:otherwise>
+                        </c:choose>
                     </div>
 
                     <div class="card-body">
@@ -126,7 +141,7 @@
                         </p>
 
                         <p class="text-muted">
-                            Status: ${vehicle.status}
+                            <span class="status-badge ${vehicle.status.name() eq 'AVAILABLE' ? 'status-success' : vehicle.status.name() eq 'MAINTENANCE' ? 'status-error' : 'status-neutral'}">${vehicle.status}</span>
                         </p>
 
                         <a class="btn btn-outline"
@@ -138,7 +153,7 @@
 </c:forEach>
             </div>
 
-            <p class="catalogue-empty" id="catalogue-empty" hidden>
+            <p class="catalogue-empty" id="catalogue-empty" ${empty vehicles ? '' : 'hidden'}>
                 No vehicles match your filters.
                 Try adjusting your selection.
             </p>
@@ -148,6 +163,6 @@
 
 </main>
 
-<script src="${pageContext.request.contextPath}/assets/js/catalogue.js" defer></script>
+
 
 <%@ include file="/WEB-INF/views/shared/footer.jspf" %>

@@ -3,6 +3,7 @@ package ma.uir.awd.config;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.LocalDateTime;
+import java.time.YearMonth;
 import java.util.List;
 import java.util.UUID;
 import java.util.concurrent.CountDownLatch;
@@ -21,11 +22,15 @@ import ma.uir.awd.entity.Vehicle;
 import ma.uir.awd.entity.VehicleCategory;
 import ma.uir.awd.metier.service.IAgencySettingsMetier;
 import ma.uir.awd.metier.service.InvoiceService;
+import ma.uir.awd.metier.service.IRevenueMetier;
+import ma.uir.awd.metier.service.IRevenueMetier.RevenueRow;
+import ma.uir.awd.metier.service.IRevenueMetier.Totals;
 import ma.uir.awd.metier.service.RentalService;
 import ma.uir.awd.metier.service.impl.AgencySettingsMetierImpl;
 import ma.uir.awd.metier.service.impl.HibernateInvoiceService;
 import ma.uir.awd.metier.service.impl.HibernateRentalService;
 import ma.uir.awd.metier.service.impl.HibernateReservationService;
+import ma.uir.awd.metier.service.impl.RevenueMetierImpl;
 
 import org.hibernate.Session;
 import org.hibernate.SessionFactory;
@@ -49,6 +54,14 @@ public final class HibernateInvoiceGenerationServiceTest {
 
     private static BigDecimal money(BigDecimal value) {
         return value.setScale(2, RoundingMode.HALF_UP);
+    }
+
+    private static Totals totalsFor(List<RevenueRow> rows, String label) {
+        return rows.stream()
+                .filter(row -> label.equals(row.label()))
+                .findFirst()
+                .map(RevenueRow::totals)
+                .orElse(new Totals(0, new BigDecimal("0.00")));
     }
 
     public static void main(String[] args) throws Exception {
@@ -287,6 +300,9 @@ public final class HibernateInvoiceGenerationServiceTest {
             passed++;
             System.out.println("PASS: Billing rates updated after validating both inputs");
 
+            IRevenueMetier revenue = new RevenueMetierImpl();
+            var revenueBefore = revenue.summarize();
+
             // Two staff requests try to complete the same return.
             ExecutorService executor =
                     Executors.newFixedThreadPool(2);
@@ -468,14 +484,27 @@ public final class HibernateInvoiceGenerationServiceTest {
             }
 
             billing.saveBillingRates("9.00", "14.00");
+            String issueMonth;
+            Totals newInvoice;
             try (Session session = factory.openSession()) {
                 Invoice issued = session.get(Invoice.class, invoiceId);
                 require(issued.getVatRateSnapshot().compareTo(vatRate) == 0
                                 && issued.getLateFeeRateSnapshot().compareTo(lateRate) == 0,
                         "Editing billing settings changed an issued invoice");
+                issueMonth = YearMonth.from(issued.getIssuedAt()).toString();
+                newInvoice = new Totals(1, issued.getGrandTotal());
             }
             passed++;
             System.out.println("PASS: Issued invoice keeps its rates after settings change");
+
+            var revenueAfter = revenue.summarize();
+            Totals previousMonth = totalsFor(revenueBefore.byMonth(), issueMonth);
+            require(revenueAfter.total().equals(revenueBefore.total().add(newInvoice))
+                            && totalsFor(revenueAfter.byMonth(), issueMonth).equals(previousMonth.add(newInvoice))
+                            && totalsFor(revenueAfter.byCategory(), "Invoice " + suffix).equals(newInvoice),
+                    "The revenue dashboard must count the invoice once in its issue month and category");
+            passed++;
+            System.out.println("PASS: Revenue counts the invoice once by issue month and vehicle category");
 
             require(
                     invoiceId.equals(
@@ -515,8 +544,8 @@ public final class HibernateInvoiceGenerationServiceTest {
             passed++;
             System.out.println("PASS: Duplicate invoice rejected");
 
-            require(passed == 19,
-                    "Expected 19 checks; found " + passed);
+            require(passed == 20,
+                    "Expected 20 checks; found " + passed);
 
         } finally {
             try {

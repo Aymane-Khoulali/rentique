@@ -100,10 +100,14 @@ public final class CustomerReservationServlet extends HttpServlet {
         }
 
         Long vehicleId;
+        List<Long> equipmentIds;
         LocalDateTime pickupDate;
         LocalDateTime returnDate;
 
         try {
+            String[] selected = request.getParameterValues("equipmentId");
+            equipmentIds = selected == null ? List.of() : java.util.Arrays.stream(selected)
+                    .map(Long::valueOf).toList();
             vehicleId = Long.valueOf(
                     request.getParameter("vehicleId")
             );
@@ -150,7 +154,7 @@ public final class CustomerReservationServlet extends HttpServlet {
                     customerId,
                     vehicleId,
                     pickupDate,
-                    returnDate
+                    returnDate, equipmentIds
             );
 
             response.sendRedirect(

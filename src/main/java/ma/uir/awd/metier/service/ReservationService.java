@@ -12,6 +12,9 @@ public interface ReservationService {
             LocalDateTime plannedReturnDate
     );
 
+    Long createReservation(Long customerId, Long vehicleId, LocalDateTime pickupDate,
+                           LocalDateTime plannedReturnDate, List<Long> equipmentIds);
+
     void confirmReservation(Long reservationId);
 
     void cancelReservation(Long reservationId);

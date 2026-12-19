@@ -1,5 +1,7 @@
 # Rentique — Fleet Business Rules and Service Design
 
+> Design-stage reference. See the [technical report](../technical-report.md) for the implemented application.
+
 ## 1. Purpose
 
 This document specifies the proposed validation rules, business constraints,

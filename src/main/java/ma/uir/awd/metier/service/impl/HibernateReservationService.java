@@ -39,6 +39,12 @@ public final class HibernateReservationService
     }
 
     @Override
+    public Long createReservation(Long customerId, Long vehicleId, LocalDateTime pickupDate,
+                                  LocalDateTime plannedReturnDate, List<Long> equipmentIds) {
+        return creator.create(customerId, vehicleId, pickupDate, plannedReturnDate, equipmentIds);
+    }
+
+    @Override
     public void confirmReservation(Long reservationId) {
         confirmer.confirm(reservationId);
     }

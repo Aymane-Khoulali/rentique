@@ -122,7 +122,7 @@ public final class HibernateAuthenticationService
         }
     }
 
-    private static String normalizeEmail(String email) {
+    static String normalizeEmail(String email) {
         if (email == null) {
             return null;
         }

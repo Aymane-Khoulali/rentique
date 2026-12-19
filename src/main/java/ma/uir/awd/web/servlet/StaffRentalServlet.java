@@ -45,6 +45,7 @@ public final class StaffRentalServlet extends HttpServlet {
 
         List<Reservation> ready;
         List<Rental> active;
+        List<Rental> history;
 
         try (Session session =
                 HibernateUtil.getSessionFactory().openSession()) {
@@ -79,6 +80,15 @@ public final class StaffRentalServlet extends HttpServlet {
             .setParameter("status", Rental.Status.ACTIVE)
             .setMaxResults(100)
             .getResultList();
+
+            boolean admin = request.getAttribute("authenticatedUserRole") == ma.uir.awd.entity.User.Role.ADMIN;
+            var historyQuery = session.createQuery(
+                    "select r from Rental r join fetch r.reservation b join fetch b.vehicle "
+                    + "where r.status = :status" + (admin ? "" : " and r.agent.id = :agentId")
+                    + " order by r.actualReturnAt desc, r.id desc", Rental.class)
+                    .setParameter("status", Rental.Status.RETURNED);
+            if (!admin) historyQuery.setParameter("agentId", WebSessionSecurity.currentUserId(request));
+            history = historyQuery.setMaxResults(100).list();
         }
 
         HttpSession webSession = request.getSession(false);
@@ -91,6 +101,8 @@ public final class StaffRentalServlet extends HttpServlet {
 
         request.setAttribute("readyReservations", ready);
         request.setAttribute("activeRentals", active);
+        request.setAttribute("staffNow", now);
+        request.setAttribute("rentalHistory", history);
 
         request.setAttribute("staffDateFormatter", STAFF_DATE);
 

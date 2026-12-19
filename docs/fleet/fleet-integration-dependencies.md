@@ -1,6 +1,8 @@
 
 # Rentique — Fleet Business Layer Integration Dependencies
 
+> Design-stage reference. See the [technical report](../technical-report.md) for the implemented application.
+
 ## 1. Purpose
 
 This document describes the current fleet business-layer implementation,

@@ -171,7 +171,7 @@ public final class AdminMaintenanceServlet extends HttpServlet {
             return;
         }
 
-        // AuthorizationFilter verifies ADMIN access to /admin/*.
+        // AuthorizationFilter verifies staff access to maintenance.
         // For audited corrections, use only verified session identity.
         Long sessionUserId = WebSessionSecurity.currentUserId(request);
         Object verifiedId = request.getAttribute("authenticatedUserId");
@@ -179,14 +179,18 @@ public final class AdminMaintenanceServlet extends HttpServlet {
 
         if (sessionUserId == null
                 || !sessionUserId.equals(verifiedId)
-                || verifiedRole != User.Role.ADMIN) {
+                || (verifiedRole != User.Role.ADMIN && verifiedRole != User.Role.AGENT)) {
             response.sendError(
                     HttpServletResponse.SC_FORBIDDEN,
-                    "Administrator authentication required");
+                    "Staff authentication required");
             return;
         }
 
         String action = request.getParameter("action");
+        if ("correct".equals(action) && verifiedRole != User.Role.ADMIN) {
+            response.sendError(HttpServletResponse.SC_FORBIDDEN);
+            return;
+        }
 
         if (!"schedule".equals(action)
                 && !"update".equals(action)

@@ -1,5 +1,7 @@
 # Rentique — Entity Attributes and Constraints
 
+> Design-stage reference. See the [technical report](technical-report.md) for the implemented application.
+
 ## 1. User
 
 | Attribute | Type | Constraints |

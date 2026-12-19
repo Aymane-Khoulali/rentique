@@ -1,5 +1,7 @@
 # Rentique — Entity Relationship Diagram
 
+> Design-stage reference. See the [technical report](../technical-report.md) for the implemented application.
+
 Initial conceptual database model.
 
 ~~~mermaid
