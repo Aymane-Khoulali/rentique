@@ -1,5 +1,6 @@
 <div align="center">
   <h1>Rentique</h1>
+  <p><img src="docs/assets/rentique-hero.jpg" alt="Rentique: intelligent car rental and fleet management, with UIR logos, two vehicles and a demand forecasting illustration" width="100%"></p>
   <p><strong>Intelligent Car Rental &amp; Fleet Management Platform</strong></p>
   <p>Java 17 · Java EE · Hibernate · MySQL · Python / scikit-learn</p>
   <p>
