@@ -39,7 +39,7 @@ bash scripts/test-release-routes.sh http://127.0.0.1:18083/rentique
    (
      set -e
      . ./.env
-     if [ "$DB_PORT" != 13318 ] || ! printf '%s\n' "$DB_NAME" | grep -Eq '^rentique_demo_[0-9a-f]{8}$'; then
+     if [ "$DB_HOST" != 127.0.0.1 ] || [ "$DB_PORT" != 13318 ] || ! printf '%s\n' "$DB_NAME" | grep -Eq '^rentique_demo_[0-9a-f]{8}$'; then
        printf '%s\n' 'Run this only in the isolated demo clone.' >&2
        exit 1
      fi
@@ -127,7 +127,17 @@ After training from the seeded dashboard, leave the launcher running. In a secon
 terminal in the same clone, run:
 
 ```sh
-bash scripts/publish-demand-forecasts.sh --verify-saved
+(
+  set -e
+  set -a
+  . ./.env
+  set +a
+  if [ "$DB_HOST" != 127.0.0.1 ] || [ "$DB_PORT" != 13318 ] || ! printf '%s\n' "$DB_NAME" | grep -Eq '^rentique_demo_[0-9a-f]{8}$'; then
+    printf '%s\n' 'Run this only in the isolated demo clone.' >&2
+    exit 1
+  fi
+  bash scripts/publish-demand-forecasts.sh --verify-saved
+)
 ```
 
 The check opens a fresh process, loads the fitted model state from MySQL and
