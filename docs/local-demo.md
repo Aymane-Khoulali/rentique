@@ -59,7 +59,9 @@ bash scripts/test-release-routes.sh http://127.0.0.1:18083/rentique
 5. Under **Administration → Vehicle Management → Add Vehicle**, register an available
    vehicle in that category. Use any valid unique plate, 10,000 km for mileage, and
    a daily rate of MAD 300. Equipment is optional and should be left out for this
-   invoice example.
+   invoice example. Catalogue images are bundled for the supported vehicle models.
+   An existing image under `/assets/images/` can be assigned through the Vehicle Photo Path field.
+   Bundled images are representative model illustrations.
 
 ## Walk through the rental
 

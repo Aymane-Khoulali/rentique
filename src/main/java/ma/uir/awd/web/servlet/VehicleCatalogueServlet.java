@@ -53,6 +53,11 @@ public final class VehicleCatalogueServlet extends HttpServlet {
                             && reservations.isVehicleAvailable(v.getId(), pickup, end)))
                     .toList();
             request.setAttribute("vehicles", vehicles);
+            var photos = new java.util.HashMap<Long, VehiclePhotos.Photo>();
+            for (Vehicle vehicle : vehicles) {
+                photos.put(vehicle.getId(), VehiclePhotos.resolve(getServletContext(), vehicle));
+            }
+            request.setAttribute("vehiclePhotos", photos);
             request.getRequestDispatcher("/WEB-INF/views/catalogue/vehicles.jsp").forward(request, response);
         } catch (IllegalArgumentException | java.time.DateTimeException e) {
             response.sendError(400, "Invalid search filters. Enter nonnegative prices and a valid rental period.");
