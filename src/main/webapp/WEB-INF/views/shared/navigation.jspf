@@ -64,10 +64,27 @@
                         <a href="${pageContext.request.contextPath}/admin/settings">
                             Billing Settings
                         </a>
+
+                        <a href="${pageContext.request.contextPath}/admin/revenue">
+                            Revenue Dashboard
+                        </a>
+
+                        <a href="${pageContext.request.contextPath}/admin/users">
+                            User Management
+                        </a>
                     </div>
                 </details>
             </nav:if>
 
+            <nav:if test="${requestScope.navigationRole eq 'AGENT'}">
+                <details class="admin-nav-dropdown">
+                    <summary class="nav-link">Fleet <span class="admin-nav-chevron" aria-hidden="true">▾</span></summary>
+                    <div class="admin-nav-dropdown-menu">
+                        <a href="${pageContext.request.contextPath}/admin/vehicles">Fleet Management</a>
+                        <a href="${pageContext.request.contextPath}/admin/maintenance">Maintenance</a>
+                    </div>
+                </details>
+            </nav:if>
             <nav:if test="${requestScope.navigationRole eq 'AGENT' or requestScope.navigationRole eq 'ADMIN'}">
 
                 <a href="${pageContext.request.contextPath}/agent/reservations"
@@ -204,8 +221,22 @@
                    class="nav-link">
                     Billing Settings
                 </a>
+
+                <a href="${pageContext.request.contextPath}/admin/revenue"
+                   class="nav-link">
+                    Revenue Dashboard
+                </a>
+
+                <a href="${pageContext.request.contextPath}/admin/users"
+                   class="nav-link">
+                    User Management
+                </a>
         </nav:if>
 
+            <nav:if test="${requestScope.navigationRole eq 'AGENT'}">
+                <a class="nav-link" href="${pageContext.request.contextPath}/admin/vehicles">Fleet Management</a>
+                <a class="nav-link" href="${pageContext.request.contextPath}/admin/maintenance">Maintenance</a>
+            </nav:if>
             <nav:if test="${requestScope.navigationRole eq 'AGENT' or requestScope.navigationRole eq 'ADMIN'}">
 
             <a href="${pageContext.request.contextPath}/agent/reservations">

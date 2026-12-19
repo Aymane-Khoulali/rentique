@@ -9,6 +9,8 @@ Rentique manages vehicle inventory and maintenance, customer reservations, staff
 
 Rentique uses Java 17, Maven, Tomcat 9, Hibernate and MySQL. Servlets handle HTTP requests and invoke business services. JSP views use JSTL and Expression Language to render the results. Session authentication identifies the user and the authorization filter checks their active role for protected URLs. Invoice history queries are scoped to the signed-in customer.
 
+The catalogue supports category, fuel, gearbox, price range and date range searches. Customers select optional equipment at booking; the reservation stores the agreed equipment price and quantity for subsequent invoicing. Administrators manage account identity, role and activation with password hashing and self-deactivation protection. Staff can manage vehicles and ordinary maintenance operations, and can review completed rentals assigned to them. Maintenance corrections require administrator authorization. The billing settings page persists VAT and late-fee rates. The revenue dashboard aggregates VAT-inclusive invoice totals by issue month and by the vehicle's current category.
+
 During pickup the service records the actual time, odometer and fuel readings. During return it updates the rental, reservation and vehicle, then issues the invoice in the same transaction. The invoice stores amounts and rate snapshots. A billing failure rolls back the return. MySQL also enforces one invoice per rental.
 
 Forecasting follows the same controller-to-service path. The servlet calls `IForecastMetier`. Its implementation reads dashboard data through forecasting DAOs and delegates retraining to the business layer, which invokes the Python evaluator. The DAO boundary is partial across the application. Forecast DAOs are concrete classes, and several legacy services work directly with Hibernate. The class diagrams show the implemented structure.
@@ -55,6 +57,24 @@ classDiagram
     PublishedDemandForecastDao ..> DemandForecast
 ~~~
 
+### Administration
+
+~~~mermaid
+classDiagram
+    direction TB
+    AdminUsersServlet ..> IUserMetier
+    IUserMetier <|.. UserMetierImpl
+    UserMetierImpl ..> User
+    AdminAgencySettingsServlet ..> IAgencySettingsMetier
+    IAgencySettingsMetier <|.. AgencySettingsMetierImpl
+    AgencySettingsMetierImpl ..> AgencySettingsDao
+    AgencySettingsDao ..> AgencySettings
+    AdminRevenueServlet ..> IRevenueMetier
+    IRevenueMetier <|.. RevenueMetierImpl
+    RevenueMetierImpl ..> RevenueDao
+    RevenueDao ..> Invoice
+~~~
+
 ### Core entity associations
 
 ~~~mermaid
@@ -69,6 +89,9 @@ classDiagram
     Rental "1" -- "0..1" Invoice
     Reservation "1" -- "0..*" ReservationEquipment
     Equipment "1" -- "0..*" ReservationEquipment
+    VehicleCategory "1" -- "0..*" DemandForecast
+    ForecastModel "1" -- "0..*" DemandForecast
+    Maintenance "1" -- "0..*" MaintenanceCorrection
 ~~~
 
 ## Database schema and seed
@@ -108,3 +131,7 @@ To test the annual pattern, a report-only ablation reran the same four origins a
 **Persistence and use.** Publication stores the chosen model, scaler and coefficients for Ridge, validation metrics and four forecast points per category. A separate process reloaded three persisted models and reproduced all 12 published forecasts in the isolated demo. The administrator can run retraining and review the latest forecast and evaluation. Pricing suggestions compare each forecast with recent fulfilled demand for the category and leave the price decision to staff.
 
 **Data provenance.** The real-history validation returned `INSUFFICIENT_DATA` with zero rentals. The results above are from the isolated `MYSQL_SEEDED_DEMO` database. The fixed `SYNTHETIC_DEMO` display is a separate illustration. Validation on operational history remains pending until the eligibility threshold is met.
+
+## Verification and defence
+
+The documented isolated launcher builds and deploys the WAR against a fresh MySQL 8.4 database. Its seeded mode creates fictional history for evaluation and demonstration. Run `bash scripts/test-weekly-demand-dao.sh --regression` for disposable database integration checks and use the [local demo guide](local-demo.md) for the customer, staff and administrator walkthrough. The browser demonstration should cover account management, date filtering and equipment selection, pickup and return with an automatic invoice, billing settings, revenue totals, and forecasting retraining. Explain that the many-to-many equipment association is represented by the ReservationEquipment entity because it stores quantity and historical price. The implementation uses explicit joins and service interfaces, with some older persistence queries still in the web or business layer.

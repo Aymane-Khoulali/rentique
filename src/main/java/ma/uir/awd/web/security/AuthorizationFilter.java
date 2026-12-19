@@ -86,7 +86,8 @@ public final class AuthorizationFilter implements Filter {
 
     private static boolean allowed(String path, User.Role role) {
         if (path.startsWith("/admin/")) {
-            return role == User.Role.ADMIN;
+            return role == User.Role.ADMIN || (role == User.Role.AGENT
+                    && (path.equals("/admin/vehicles") || path.equals("/admin/maintenance")));
         }
         if (path.startsWith("/agent/")) {
             return role == User.Role.AGENT || role == User.Role.ADMIN;

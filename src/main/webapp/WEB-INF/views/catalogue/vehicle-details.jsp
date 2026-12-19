@@ -58,7 +58,11 @@
                     <div class="vehicle-details-image"
                          role="img"
                          aria-label="Vehicle category illustration">
-                        <div>
+                        <c:choose>
+                        <c:when test="${fn:startsWith(vehicle.photoPath, '/assets/images/')}">
+                            <img class="details-vehicle-photo" src="<c:out value="${pageContext.request.contextPath}${vehicle.photoPath}"/>" alt="<c:out value="${vehicleName}"/>">
+                        </c:when>
+                        <c:otherwise><div>
                             <span class="details-image-label">
                                 RENTIQUE <c:out value="${fn:toUpperCase(category)}"/> COLLECTION
                             </span>
@@ -70,7 +74,8 @@
                             <span>
                                 <c:out value="${vehicle.model}"/>
                             </span>
-                        </div>
+                        </div></c:otherwise>
+                        </c:choose>
                     </div>
 
                     <div class="details-description">
@@ -226,6 +231,15 @@
                                        required>
                             </div>
 
+                            <c:if test="${not empty equipmentOptions}">
+                                <fieldset class="form-group">
+                                    <legend>Optional equipment (per day)</legend>
+                                    <c:forEach var="item" items="${equipmentOptions}">
+                                        <label><input type="checkbox" name="equipmentId" value="${item.id}">
+                                            <c:out value="${item.name}"/> — ${item.dailyPrice} MAD</label><br>
+                                    </c:forEach>
+                                </fieldset>
+                            </c:if>
                             <button class="btn btn-primary"
                                     type="submit">
                                 Request reservation

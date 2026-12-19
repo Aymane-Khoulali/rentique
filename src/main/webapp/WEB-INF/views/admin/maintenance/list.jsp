@@ -206,7 +206,7 @@
                                                 </button>
                                             </form>
 
-                                        </c:when><c:when test="${record.status.name() eq 'COMPLETED'}">
+                                        </c:when><c:when test="${record.status.name() eq 'COMPLETED' and navigationRole eq 'ADMIN'}">
 
                                             <details>
                                                 <summary class="btn btn-outline">

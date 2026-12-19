@@ -5,6 +5,10 @@ Intelligent Car Rental &amp; Fleet Management Platform powered by Java EE, Hiber
 
 Follow the [local demo guide](docs/local-demo.md) to set up an isolated database and
 walk through reservation, pickup, return, invoicing, and forecasting.
+The [technical report](docs/technical-report.md) documents the architecture, database and ML evaluation.
+Administrators can also manage accounts, billing settings, and the revenue dashboard.
+Staff can manage the fleet and review completed rentals.
+
 
 ## Forecast-assisted pricing
 

@@ -1,6 +1,10 @@
 package ma.uir.awd.metier.service.impl;
 
 import java.time.LocalDateTime;
+import java.util.List;
+import java.util.TreeSet;
+import ma.uir.awd.entity.Equipment;
+import ma.uir.awd.entity.ReservationEquipment;
 
 import ma.uir.awd.config.HibernateUtil;
 import ma.uir.awd.entity.Rental;
@@ -20,6 +24,15 @@ public final class ReservationCreationRepository {
             LocalDateTime pickupDate,
             LocalDateTime plannedReturnDate
     ) {
+        return create(customerId, vehicleId, pickupDate, plannedReturnDate, List.of());
+    }
+
+    public Long create(Long customerId, Long vehicleId, LocalDateTime pickupDate,
+                       LocalDateTime plannedReturnDate, List<Long> equipmentIds) {
+        if (equipmentIds == null || equipmentIds.stream().anyMatch(id -> id == null || id <= 0)) {
+            throw new IllegalArgumentException("Invalid equipment selection");
+        }
+        var selected = new TreeSet<>(equipmentIds);
         validateId(customerId, "Customer");
         validateId(vehicleId, "Vehicle");
 
@@ -92,6 +105,12 @@ public final class ReservationCreationRepository {
 
                 if (!existingReservations.isEmpty()) {
                     Long existingId = existingReservations.get(0);
+                    var existingEquipment = session.createQuery(
+                            "select e.equipment.id from ReservationEquipment e where e.reservation.id = :id", Long.class)
+                            .setParameter("id", existingId).list();
+                    if (!selected.equals(new TreeSet<>(existingEquipment))) {
+                        throw new IllegalStateException("A pending reservation already exists with different equipment");
+                    }
                     transaction.commit();
                     return existingId;
                 }
@@ -162,6 +181,13 @@ public final class ReservationCreationRepository {
                 );
 
                 session.persist(reservation);
+                for (Long equipmentId : selected) {
+                    Equipment equipment = session.get(Equipment.class, equipmentId, LockMode.PESSIMISTIC_READ);
+                    if (equipment == null || !equipment.isActive()) {
+                        throw new IllegalArgumentException("Selected equipment is unavailable");
+                    }
+                    session.persist(new ReservationEquipment(reservation, equipment, 1, equipment.getDailyPrice()));
+                }
                 session.flush();
 
                 Long reservationId = reservation.getId();

@@ -21,7 +21,7 @@ expect_status / 200
 expect_status /login 200
 expect_status /vehicles 200
 
-for route in /admin/vehicles /admin/forecasting; do
+for route in /admin/vehicles /admin/forecasting /admin/users /admin/settings /admin/revenue; do
     redirect="$(curl --silent --show-error --max-time 10 --output /dev/null \
         --write-out '%{http_code} %{redirect_url}' "${base}${route}")"
     if [[ "$redirect" != "302 $base/login" ]]; then

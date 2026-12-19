@@ -160,6 +160,7 @@
 
                             <p class="eyebrow">
                                 RENTAL #${rental.id}
+                                <c:if test="${rental.plannedReturnAt.isBefore(staffNow)}"><span class="status-badge status-error">Overdue</span></c:if>
                             </p>
 
                             <h3>
@@ -240,6 +241,23 @@
             </c:otherwise>
             </c:choose>
 
+        </div>
+    </section>
+    <section class="section">
+        <div class="container">
+            <h2>Completed rental history</h2>
+            <p>Most recent 100 returns ${navigationRole eq 'ADMIN' ? 'across the agency' : 'for rentals you handled'}.</p>
+            <c:if test="${empty rentalHistory}"><p>No completed rentals.</p></c:if>
+            <div class="admin-table-wrapper">
+                <table class="admin-vehicle-table">
+                    <thead><tr><th>Rental</th><th>Vehicle</th><th>Pickup</th><th>Return</th><th>Mileage</th></tr></thead>
+                    <tbody><c:forEach var="rental" items="${rentalHistory}">
+                        <tr><td>#${rental.id}</td><td><c:out value="${rental.reservation.vehicle.brand}"/> <c:out value="${rental.reservation.vehicle.model}"/></td>
+                            <td>${rental.actualPickupAt.format(staffDateFormatter)}</td>
+                            <td>${rental.actualReturnAt.format(staffDateFormatter)}</td><td>${rental.returnMileage} km</td></tr>
+                    </c:forEach></tbody>
+                </table>
+            </div>
         </div>
     </section>
 </main>

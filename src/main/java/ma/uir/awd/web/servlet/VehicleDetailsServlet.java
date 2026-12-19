@@ -72,6 +72,8 @@ public final class VehicleDetailsServlet extends HttpServlet {
             }
 
             request.setAttribute("vehicle", vehicles.get(0));
+            request.setAttribute("equipmentOptions", session.createQuery(
+                    "from Equipment e where e.active = true order by e.name", ma.uir.awd.entity.Equipment.class).list());
             ZonedDateTime bookingTime = ZonedDateTime.now();
             request.setAttribute("bookingZone", bookingTime.getZone().getId());
             request.setAttribute("bookingTimeIso", bookingTime.format(DateTimeFormatter.ISO_OFFSET_DATE_TIME));
