@@ -95,9 +95,10 @@
                         </p>
 
                         <p class="catalogue-demo-note">
-                            Images are illustrative placeholders.
-                            Vehicle availability must be verified
-                            for your selected rental dates.
+                            <c:if test="${not fn:startsWith(vehicle.photoPath, '/assets/images/')}">
+                                Vehicle image is illustrative.
+                            </c:if>
+                            Availability is verified for the selected rental dates.
                         </p>
                     </div>
 

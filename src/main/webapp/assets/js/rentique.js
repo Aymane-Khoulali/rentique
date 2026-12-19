@@ -1,11 +1,4 @@
-
-/**
- * Rentique — Shared Frontend JavaScript
- * Assignment 3: Fleet UI Foundation
- *
- * Handles presentation-only interactions.
- * No authentication, reservation, or database logic.
- */
+/** Shared navigation and footer interactions. */
 
 document.addEventListener("DOMContentLoaded", function () {
     const menuButton = document.querySelector(".mobile-menu-toggle");
@@ -75,7 +68,7 @@ document.addEventListener("DOMContentLoaded", function () {
     closeMenu();
 });
 
-// Keep the static demo footer year current without Java code in JSP.
+// Display the current year in the footer.
 document.addEventListener("DOMContentLoaded", function () {
     const year = document.getElementById("rentique-copyright-year");
     if (year) {

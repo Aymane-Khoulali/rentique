@@ -12,7 +12,7 @@
 
     <link rel="stylesheet"
           href="${pageContext.request.contextPath}/assets/css/rentique.css">
-    <%-- Additional demo page styling; pageStylesheet is set by the internal vehicle-details view. --%>
+    <%-- The vehicle details view selects its additional stylesheet. --%>
     <link rel="stylesheet" href="${pageContext.request.contextPath}/assets/css/vehicle-details.css"
           media="${param.pageStylesheet eq 'vehicle-details.css' ? 'all' : 'not all'}">
 </head>

@@ -1,5 +1,7 @@
 # Rentique — Fleet UI/UX Design Plan
 
+> Design-stage reference. See the [technical report](../technical-report.md) for the implemented application.
+
 ## 1. Purpose
 
 This document defines the proposed user interface, navigation,

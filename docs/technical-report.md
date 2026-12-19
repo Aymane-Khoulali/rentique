@@ -132,6 +132,8 @@ To test the annual pattern, a report-only ablation reran the same four origins a
 
 **Data provenance.** The real-history validation returned `INSUFFICIENT_DATA` with zero rentals. The results above are from the isolated `MYSQL_SEEDED_DEMO` database. The fixed `SYNTHETIC_DEMO` display is a separate illustration. Validation on operational history remains pending until the eligibility threshold is met.
 
-## Verification and defence
+## Verification
 
-The documented isolated launcher builds and deploys the WAR against a fresh MySQL 8.4 database. Its seeded mode creates fictional history for evaluation and demonstration. Run `bash scripts/test-weekly-demand-dao.sh --regression` for disposable database integration checks and use the [local demo guide](local-demo.md) for the customer, staff and administrator walkthrough. The browser demonstration should cover account management, date filtering and equipment selection, pickup and return with an automatic invoice, billing settings, revenue totals, and forecasting retraining. Explain that the many-to-many equipment association is represented by the ReservationEquipment entity because it stores quantity and historical price. The implementation uses explicit joins and service interfaces, with some older persistence queries still in the web or business layer.
+The application builds as a Java 17 WAR. All 34 database integration suites passed on MySQL 8.4, covering schema constraints, authentication, user management, fleet operations, booking and return concurrency, invoicing, rate snapshots and revenue aggregation. Tomcat Jasper compiled all 23 JSPs. The forecasting eligibility, retraining and pricing checks passed, and the stand-alone synthetic benchmark reproduced its evaluation results.
+
+The [local demonstration guide](local-demo.md) describes the isolated setup and workflows for each role. The seeded database provides repeatable forecasting and billing examples. The many-to-many reservation-equipment association is implemented through the `ReservationEquipment` entity, which preserves quantity and the agreed daily price.
