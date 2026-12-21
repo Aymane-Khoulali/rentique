@@ -1,0 +1,41 @@
+:host {
+    position: fixed;
+    inset: auto max(16px, env(safe-area-inset-right)) max(16px, env(safe-area-inset-bottom)) auto;
+    z-index: 1500;
+    color: #20242b;
+    font: 15px/1.48 system-ui, sans-serif;
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+button, input { font: inherit; color: inherit; border: 0; background: none; }
+button { cursor: pointer; padding: 7px 11px; border-radius: 24px; font-weight: 600; }
+button:hover { filter: brightness(1.18); }
+:focus-visible { outline: 3px solid #c29850; outline-offset: 1px; }
+#launch, section { box-shadow: 0 10px 42px #111b2c30; }
+#launch, header, form button { background: #1c2732; color: white; }
+#launch, header, form { display: flex; align-items: center; gap: 9px; }
+#launch { padding: 13px 20px; border-radius: 30px; }
+svg, span { color: #e8c580; }
+section {
+    width: min(380px, 100vw - 32px);
+    height: min(520px, 100dvh - 40px);
+    display: grid;
+    grid-template-rows: auto minmax(0, 1fr) auto auto;
+    background: white;
+    border-radius: 20px;
+    overflow: hidden;
+}
+header { padding: 10px 12px 10px 20px; }
+strong { font: bold 22px Georgia, serif; letter-spacing: .6px; margin-right: auto; }
+#lang { border: 1px solid #ffffff66; font-size: 13px; }
+#close { font-size: 24px; line-height: 1; }
+#log { overflow-y: auto; overscroll-behavior: contain; padding: 14px; background: #f8f7f4; }
+p { margin: 0 0 10px; padding: 12px 14px; background: white; border-radius: 16px 16px 16px 3px; max-width: 92%; width: fit-content; overflow-wrap: anywhere; }
+.mine { margin-left: auto; color: white; background: #26394b; border-radius: 16px 16px 3px; }
+a { display: block; margin-top: 7px; color: #795519; font-weight: 650; }
+#topics { display: flex; gap: 6px; flex-wrap: wrap; padding: 10px 12px; }
+#topics button { font-size: 13px; border: 1px solid #dccdad; color: #644719; }
+#topics button:hover { background: #f5eddc; filter: none; }
+form { padding: 12px; border-top: 1px solid #eee; }
+input { flex: 1; min-width: 0; font-size: 16px; padding: 8px; }
+form button { width: 40px; height: 40px; font-size: 20px; line-height: 1; }
