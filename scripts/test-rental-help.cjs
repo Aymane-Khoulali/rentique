@@ -23,7 +23,7 @@ script.dataset.root = '/rentique';
 script.textContent = source;
 doc.body.append(script);
 const $ = selector => widget.shadowRoot.querySelector(selector);
-$('link').onload();
+assert.ok(widget.isConnected);
 async function ask(question, expected) {
     $('input').value = question;
     $('form').requestSubmit();

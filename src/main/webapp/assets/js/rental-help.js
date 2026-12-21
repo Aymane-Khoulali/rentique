@@ -24,7 +24,7 @@
     const css = document.createElement('link');
     css.rel = 'stylesheet';
     css.href = root + '/assets/css/rental-help.css';
-    css.onload = () => document.body.append(host);
+    document.body.append(host);
     panel.prepend(css);
 
     let french = false;

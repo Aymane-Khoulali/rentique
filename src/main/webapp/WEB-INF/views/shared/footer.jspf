@@ -54,7 +54,7 @@
 
 <%@ taglib prefix="help" uri="http://java.sun.com/jsp/jstl/core" %>
 <help:if test="${empty requestScope.navigationRole or requestScope.navigationRole eq 'CUSTOMER'}">
-    <script defer src="${pageContext.request.contextPath}/assets/js/rental-help.js"
+    <script defer src="${pageContext.request.contextPath}/assets/js/rental-help.js?v=2"
             data-root="${pageContext.request.contextPath}"></script>
 </help:if>
 
